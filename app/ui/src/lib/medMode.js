@@ -78,9 +78,13 @@ export const MED_MODE_ALIASES = Object.freeze([
  *    here, but it IS what an adapter without shader-f16 gets for it: the
  *    shipped int8 is MatMulNBits, which has a WebGPU kernel (see
  *    WEBGPU_ENCODER_QUANTS in lib/encoderQuants.js).
- *  - boostStrength 2 is the one boosting knob the preset owns (owner
- *    instruction 2026-11-23): the UltiMed model seemed to need a firmer push
- *    toward the medical lexicon than the app-wide default of 1.
+ *  - boostStrength 0.5 is the one boosting knob the preset owns. It was 2
+ *    (owner instruction 2026-11-23, the UltiMed model seemed to need a firmer
+ *    push), but grid_search_benchmark.mjs on the 400 french_medical clips
+ *    (UltiMed v1 int8, beam 5, 2026-11-30) gave overall WER 4.23% unboosted,
+ *    4.05% at 0.5 (flat from 1/3 to 2/3), 4.26% at 1 and 4.60% at 2: a strong
+ *    boost does worse than none. Min-p 0.01 vs 0.1 and commitment 0.5 did not
+ *    help, so the app defaults stay.
  *  - lang is forced to French: the lexicon, the dictation regexes and the model
  *    are all French, so an English UI would misdescribe the station.
  *  - drugFix switches on the drug-name fix layer (lib/drugRules.js), which
@@ -98,7 +102,7 @@ export const MED_MODE_ALIASES = Object.freeze([
 export const MED_MODE_PRESET = Object.freeze({
   modelQuery: 'ultra-ultimed-v1',
   boostSource: 'french_medical.txt',
-  boostStrength: 2,
+  boostStrength: 0.5,
   enableChunking: true,
   chunkDurationSec: 30,
   transcriptDisplayMode: 'dictation',
