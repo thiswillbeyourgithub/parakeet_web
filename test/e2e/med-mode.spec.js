@@ -114,6 +114,7 @@ async function expectMedModeApplied(page) {
   // default), so the preset lands on the same station regardless of what the
   // visitor had been fiddling with.
   await expect.poll(() => readSetting(page, 'boostStrength'), { timeout: 15 * 1000 }).toBe(1);
+  await expect.poll(() => readSetting(page, 'audioSpeedPercent'), { timeout: 15 * 1000 }).toBe(80);
   await expect.poll(() => readSetting(page, 'boostMinp'), { timeout: 15 * 1000 }).toBe(0.1);
 }
 

@@ -54,6 +54,12 @@ export const MED_MODE_ALIASES = Object.freeze([
  *    v1, not v2, since 2026-11-23: v2 measured worse (owner finding) and is
  *    now an experimental pick. An instance still listing a pre-v2 id gets v1
  *    (parseModelRepos migrates it).
+ *  - audioSpeedPercent 80 slows the audio the model hears to 80% (pitch kept,
+ *    lib/timeStretch.js, a port of Plumed's time_stretch.rs; the app default
+ *    is 100, off). Plumed's benchmark on 205 synthetic French dictations:
+ *    neutral at a normal pace (4.01% vs 3.96% WER), better for fast speakers
+ *    (1.3x: 4.81% to 4.38%, 1.5x: 5.23% to 4.69%). The current split boost
+ *    list was not benchmarked at 0.8 (added 2026-12-01, owner request).
  *  - chunkDurationSec 30 is half the app-wide 60 s default: dictation is short
  *    bursts, and a shorter window returns the first text sooner.
  *  - wasmEncoderQuant / webgpuEncoderQuant are set as a PAIR, not as one value
@@ -110,6 +116,7 @@ export const MED_MODE_PRESET = Object.freeze({
   boostStrength: 1,
   enableChunking: true,
   chunkDurationSec: 30,
+  audioSpeedPercent: 80,
   transcriptDisplayMode: 'dictation',
   drugFix: true,
   autoCopyToClipboard: true,

@@ -5,6 +5,7 @@ import { describeLoadedModel } from '../../lib/loadedModel.js';
 import { encoderQuantRows, ENCODER_QUANT_ROWS } from '../../lib/encoderQuants.js';
 import { boldRuns } from '../../lib/format.js';
 import { MIN_CHUNK_DURATION_SEC, MAX_CHUNK_DURATION_SEC } from '../../../../src/models.js';
+import { MIN_AUDIO_SPEED_PERCENT, MAX_AUDIO_SPEED_PERCENT } from '../../lib/timeStretch.js';
 
 // The sidebar's Engine group: which model, how it is chunked, which backend and
 // precision it loads at, and the decoder knobs.
@@ -26,6 +27,8 @@ export default function EngineSection({
   setEnableChunking,
   chunkDuration,
   setChunkDuration,
+  audioSpeedPercent,
+  setAudioSpeedPercent,
   loadedModelInfo,
   backend,
   chooseBackend,
@@ -131,6 +134,28 @@ export default function EngineSection({
             />
           </div>
         )}
+      </div>
+
+      <div className="setting-row">
+        <div style={{ width: '100%', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span className="setting-label" style={{ flex: '1 1 auto' }}>
+            {t('audioSpeed')} (%):
+            <InfoTooltip text={t('tooltipAudioSpeed')} />
+          </span>
+          <input
+            type="number"
+            inputMode="numeric"
+            min={MIN_AUDIO_SPEED_PERCENT}
+            max={MAX_AUDIO_SPEED_PERCENT}
+            step="5"
+            value={audioSpeedPercent}
+            onChange={e => {
+              const v = Number(e.target.value);
+              if (Number.isFinite(v)) setAudioSpeedPercent(Math.max(MIN_AUDIO_SPEED_PERCENT, Math.min(MAX_AUDIO_SPEED_PERCENT, v)));
+            }}
+            style={{ width: '5rem' }}
+          />
+        </div>
       </div>
 
       {/* What actually loaded, versus what the controls below request.

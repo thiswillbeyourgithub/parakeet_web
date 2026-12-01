@@ -515,6 +515,7 @@ deux appliquent le même préréglage :
 - la **liste de phrases médicales françaises** (`french_medical.txt`) à son
   intensité et sa garde min-p par défaut ;
 - des **segments de 30 secondes** pour l'audio long, au lieu des 60 habituelles ;
+- l'audio **ralenti à 80 %** avant la transcription finale (hauteur de la voix conservée, l'aperçu en direct ne change pas), ce qui aide quand on parle vite ; réglage « Ralentir l'audio » dans la section « Modèle et performance », 100 le désactive ;
 - l'**affichage dictée** comme vue par défaut des transcriptions, et l'affichage de **correction des noms de médicaments et des termes médicaux** ;
 - la **copie automatique dans le presse-papiers**, pour que chaque énoncé
   terminé soit prêt à coller dans un dossier. C'est le seul réglage que le

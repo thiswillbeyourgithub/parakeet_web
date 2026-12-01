@@ -54,6 +54,7 @@ import { createSerialQueue } from './lib/writeQueue.js';
 import { restoreCpuThreads, encodePoolPlan } from './lib/cpuThreads.js';
 import { acquireGpuRun } from './lib/gpuRun.js';
 import { restoreChunkDuration } from './lib/chunkDuration.js';
+import { DEFAULT_AUDIO_SPEED_PERCENT, speedFromPercent, timeStretch, rescaleWordTimes } from './lib/timeStretch.js';
 import { medModeRequested, MED_MODE_PRESET } from './lib/medMode.js';
 import { probeHubReachable, preferLocalFirst } from './lib/hubReachability.js';
 import { resolveModelSourcing, normalizeRelayMode, DEFAULT_RELAY_MODE } from './lib/relayMode.js';
@@ -838,6 +839,9 @@ export default function App() {
   // Chunking: split long audio into smaller segments before transcribing
   const [enableChunking, setEnableChunking] = useState(true);
   const [chunkDuration, setChunkDuration] = useState(DEFAULT_CHUNK_DURATION_SEC); // seconds
+  // Slow-down before the final transcription, percent of the normal speed
+  // (100 = off). See lib/timeStretch.js.
+  const [audioSpeedPercent, setAudioSpeedPercent] = useState(DEFAULT_AUDIO_SPEED_PERCENT);
   // Chunk-parallel encoding on WASM (a pool of encode workers). Default ON;
   // encodePoolPlan additionally gates on hardware (cores/RAM/threads) at model
   // load, so weak machines never spawn the pool even with the toggle on.
@@ -1402,6 +1406,7 @@ export default function App() {
           savedEnableChunking,
           savedChunkDuration,
           savedChunkDurationMigrated,
+          savedAudioSpeedPercent,
           savedTranscriptDisplayMode,
           savedDrugFixEnabled,
           savedDiarizationNumSpeakers,
@@ -1460,6 +1465,7 @@ export default function App() {
           // the legacy-default rescue run exactly once (see lib/chunkDuration.js).
           loadSetting('chunkDuration', null),
           loadSetting('chunkDurationMigrated', false),
+          loadSetting('audioSpeedPercent', DEFAULT_AUDIO_SPEED_PERCENT),
           loadSetting('transcriptDisplayMode', 'raw'),
           loadSetting('drugFixEnabled', false),
           loadSetting('diarizationNumSpeakers', 0),
@@ -1587,6 +1593,7 @@ export default function App() {
           // re-fires on a 20 s value the user re-picks on purpose.
           if (!savedChunkDurationMigrated || migrationApplied) saveSetting('chunkDurationMigrated', true);
         }
+        setAudioSpeedPercent(Math.round(speedFromPercent(savedAudioSpeedPercent) * 100));
         // 'confidence' was a removed display mode; map any persisted value to 'raw'.
         setTranscriptDisplayMode(savedTranscriptDisplayMode === 'confidence' ? 'raw' : savedTranscriptDisplayMode);
         setDrugFixEnabled(savedDrugFixEnabled === true);
@@ -2102,6 +2109,7 @@ export default function App() {
   // chunkDuration is a single backend-independent default (DEFAULT_CHUNK_DURATION_SEC),
   // persisted like any other setting once the user changes it.
   usePersistedSetting('chunkDuration', chunkDuration, settingsLoaded);
+  usePersistedSetting('audioSpeedPercent', audioSpeedPercent, settingsLoaded);
   usePersistedSetting('transcriptDisplayMode', transcriptDisplayMode, settingsLoaded);
   usePersistedSetting('drugFixEnabled', drugFixEnabled, settingsLoaded);
   usePersistedSetting('diarizationNumSpeakers', diarizationNumSpeakers, settingsLoaded);
@@ -2202,6 +2210,7 @@ export default function App() {
 
     setEnableChunking(MED_MODE_PRESET.enableChunking);
     setChunkDuration(MED_MODE_PRESET.chunkDurationSec);
+    setAudioSpeedPercent(MED_MODE_PRESET.audioSpeedPercent);
     setTranscriptDisplayMode(MED_MODE_PRESET.transcriptDisplayMode);
     setDrugFixEnabled(MED_MODE_PRESET.drugFix);
     // The one default this preset flips ON rather than restores (see the field
@@ -3389,6 +3398,11 @@ export default function App() {
       // This happens when audio is very long and internal operations hit JS engine limits
       // Chunking can be toggled off to send full audio to the model in one pass
       const MAX_CHUNK_DURATION = chunkDuration; // seconds (user-configurable)
+      // Slow-down setting: the model hears the stretched audio, everything
+      // else (stored pcm, playback, diarization) keeps the original, and the
+      // word timestamps are mapped back right after decoding.
+      const audioSpeed = speedFromPercent(audioSpeedPercent);
+      const modelPcm = timeStretch(pcm, audioSpeed);
 
       // Wall-clock timer for the whole transcription (covers both the chunked
       // and single-pass branches below) plus an accumulator for the decode
@@ -3481,7 +3495,7 @@ export default function App() {
       let pipelineEncodeChunk = null;
       try {
         if (backend === 'wasm' && encodePoolRef.current.length
-            && enableChunking && pcm.length > MAX_CHUNK_DURATION * 16000
+            && enableChunking && modelPcm.length > MAX_CHUNK_DURATION * 16000
             && await (encodePoolReadyRef.current || Promise.resolve(false))) {
           pipelineEncodeChunk = encodeChunkViaPool;
           // Positive marker (asserted by the e2e) that chunk-parallel encoding
@@ -3527,30 +3541,30 @@ export default function App() {
         // Composed mode (WASM): pooled encodes feed worker decodes; a failure
         // anywhere retries the whole clip on the fully in-thread ground truth.
         try {
-          res = await modelRef.current.transcribeChunked(pcm, 16000, { ...chunkedOpts, decodeChunk: pipelineDecodeChunk, decodeChunks: decodeChunksViaWorker, encodeChunk: pipelineEncodeChunk }, onChunk);
+          res = await modelRef.current.transcribeChunked(modelPcm, 16000, { ...chunkedOpts, decodeChunk: pipelineDecodeChunk, decodeChunks: decodeChunksViaWorker, encodeChunk: pipelineEncodeChunk }, onChunk);
         } catch (e) {
           console.warn('[Decode] composed run failed, retrying in-thread:', e);
           resetProgressCounters();
-          res = await modelRef.current.transcribeChunked(pcm, 16000, chunkedOpts, onChunk);
+          res = await modelRef.current.transcribeChunked(modelPcm, 16000, chunkedOpts, onChunk);
         }
       } else if (pipelineDecodeChunk) {
         try {
-          res = await modelRef.current.transcribeChunked(pcm, 16000, { ...chunkedOpts, decodeChunk: pipelineDecodeChunk, decodeChunks: decodeChunksViaWorker }, onChunk);
+          res = await modelRef.current.transcribeChunked(modelPcm, 16000, { ...chunkedOpts, decodeChunk: pipelineDecodeChunk, decodeChunks: decodeChunksViaWorker }, onChunk);
         } catch (e) {
           console.warn('[Decode] pipelined run failed, retrying in-thread:', e);
           resetProgressCounters();
-          res = await modelRef.current.transcribeChunked(pcm, 16000, chunkedOpts, onChunk);
+          res = await modelRef.current.transcribeChunked(modelPcm, 16000, chunkedOpts, onChunk);
         }
       } else if (pipelineEncodeChunk) {
         try {
-          res = await modelRef.current.transcribeChunked(pcm, 16000, { ...chunkedOpts, encodeChunk: pipelineEncodeChunk }, onChunk);
+          res = await modelRef.current.transcribeChunked(modelPcm, 16000, { ...chunkedOpts, encodeChunk: pipelineEncodeChunk }, onChunk);
         } catch (e) {
           console.warn('[Encode] pooled run failed, retrying in-thread:', e);
           resetProgressCounters();
-          res = await modelRef.current.transcribeChunked(pcm, 16000, chunkedOpts, onChunk);
+          res = await modelRef.current.transcribeChunked(modelPcm, 16000, chunkedOpts, onChunk);
         }
       } else {
-        res = await modelRef.current.transcribeChunked(pcm, 16000, chunkedOpts, onChunk);
+        res = await modelRef.current.transcribeChunked(modelPcm, 16000, chunkedOpts, onChunk);
       }
 
       // Clear progress indicators (no-op when no chunk UI ran).
@@ -3587,6 +3601,7 @@ export default function App() {
           + ` | pipeline overlap ceiling ~${(Math.min(enc, dec) / 1000).toFixed(1)}s (min of the two)`);
       }
 
+      res.words = rescaleWordTimes(res.words, audioSpeed);
       setLatestMetrics(res.metrics);
 
       if (benchmark) {
@@ -3792,6 +3807,7 @@ export default function App() {
         parallelEncode,
         enableChunking,
         chunkDurationSec: chunkDuration,
+        audioSpeedPercent,
         beamWidth,
         debugDecode,
       },
@@ -4077,6 +4093,7 @@ export default function App() {
           parallelEncode,
           enableChunking,
           chunkDurationSec: chunkDuration,
+          audioSpeedPercent,
           beamWidth,
           phraseBoostActive: !!phraseBoostRef.current,
           boostStrength: phraseBoostRef.current ? boostStrength : null,
@@ -5215,6 +5232,8 @@ export default function App() {
             setEnableChunking={setEnableChunking}
             chunkDuration={chunkDuration}
             setChunkDuration={setChunkDuration}
+            audioSpeedPercent={audioSpeedPercent}
+            setAudioSpeedPercent={setAudioSpeedPercent}
             loadedModelInfo={loadedModelInfo}
             backend={backend}
             chooseBackend={chooseBackend}

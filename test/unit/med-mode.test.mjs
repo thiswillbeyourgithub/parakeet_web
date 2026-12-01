@@ -18,6 +18,7 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { MIN_AUDIO_SPEED_PERCENT, MAX_AUDIO_SPEED_PERCENT } from '../../app/ui/src/lib/timeStretch.js';
 import { matchModelRepo, parseModelRepos } from '../../app/ui/src/lib/modelRepos.js';
 
 import {
@@ -122,6 +123,12 @@ describe('MED_MODE_PRESET: the station the preset actually configures', () => {
     assert.equal(MED_MODE_PRESET.chunkDurationSec, 30);
     assert.ok(MED_MODE_PRESET.chunkDurationSec >= MIN_CHUNK_DURATION_SEC);
     assert.ok(MED_MODE_PRESET.chunkDurationSec <= MAX_CHUNK_DURATION_SEC);
+  });
+
+  test('slows the audio down to 80%', () => {
+    assert.equal(MED_MODE_PRESET.audioSpeedPercent, 80);
+    assert.ok(MED_MODE_PRESET.audioSpeedPercent >= MIN_AUDIO_SPEED_PERCENT);
+    assert.ok(MED_MODE_PRESET.audioSpeedPercent <= MAX_AUDIO_SPEED_PERCENT);
   });
 
   test('pins the dictation display and a French UI', () => {

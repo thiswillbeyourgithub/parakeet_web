@@ -506,6 +506,7 @@ the **Mode Dictée Médical** button at the top of the settings sidebar, or a
 - the **French medical phrase list** (`french_medical.txt`) at its default
   strength and min-p gate;
 - **30-second chunks** for long audio, instead of the usual 60;
+- the audio **slowed down to 80%** before the final transcription (pitch kept, the live preview is unchanged), which helps with fast speakers; the "Slow down the audio" setting in the "Model and performance" section, 100 turns it off;
 - the **dictation view** as the default transcript display, and the **drug-name and medical-term correction** view;
 - **auto-copy to the clipboard**, so each finished utterance is ready to paste
   into a record. This is the one setting the preset switches *on* rather than
