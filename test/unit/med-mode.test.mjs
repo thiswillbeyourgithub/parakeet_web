@@ -169,8 +169,8 @@ describe('MED_MODE_PRESET: the station the preset actually configures', () => {
     assert.notEqual(MED_MODE_PRESET.wasmEncoderQuant, MED_MODE_PRESET.webgpuEncoderQuant);
   });
 
-  test('boosts at strength 0.5 (benchmarked 2026-11-30, see lib/medMode.js)', () => {
-    assert.equal(MED_MODE_PRESET.boostStrength, 0.5);
+  test('boosts at strength 1, the list carries the drug split (benchmarked 2026-12-01, see lib/medMode.js)', () => {
+    assert.equal(MED_MODE_PRESET.boostStrength, 1);
   });
 
   test('carries no other phrase-boost tuning knobs', () => {

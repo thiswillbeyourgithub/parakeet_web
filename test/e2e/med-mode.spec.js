@@ -113,7 +113,7 @@ async function expectMedModeApplied(page) {
   // Boost tuning re-asserted (strength from the preset, min-p at the app
   // default), so the preset lands on the same station regardless of what the
   // visitor had been fiddling with.
-  await expect.poll(() => readSetting(page, 'boostStrength'), { timeout: 15 * 1000 }).toBe(0.5);
+  await expect.poll(() => readSetting(page, 'boostStrength'), { timeout: 15 * 1000 }).toBe(1);
   await expect.poll(() => readSetting(page, 'boostMinp'), { timeout: 15 * 1000 }).toBe(0.1);
 }
 

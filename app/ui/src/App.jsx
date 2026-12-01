@@ -2208,7 +2208,7 @@ export default function App() {
     // note in lib/medMode.js): dictate-then-paste is the whole workflow here.
     setAutoCopyToClipboard(MED_MODE_PRESET.autoCopyToClipboard);
 
-    // Phrase boosting: the curated French medical list at the default min-p and depth scaling, and strength 0.5 (lib/medMode.js).
+    // Phrase boosting: the curated French medical list at the default min-p and depth scaling, and strength 1 (the list splits drugs and non-drugs itself, lib/medMode.js).
     // The three globals are re-asserted rather than left at whatever the visitor
     // happened to have, so the preset lands on the same station every time. They
     // are only multipliers: the list carries its own per-phrase weights via its
