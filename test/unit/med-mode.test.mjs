@@ -101,12 +101,12 @@ describe('MED_MODE_PRESET: the station the preset actually configures', () => {
   });
 
   test('picks UltiMed v1 when v2 is offered too, and on an env still naming the pre-v2 id', () => {
-    // "ultra-ultimed" alone is a prefix of both v1 and v2 labels, so a list
+    // "ultra-ultimed" alone is a prefix of both v1 and v2.1 labels, so a list
     // offering both would be ambiguous (null) and ?mode=med would keep the
     // current model. The pre-v2 id is migrated by parseModelRepos.
     const V1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
-    const V2 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx';
-    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, ['Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx', V1, V2]), V1);
+    const V2_1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
+    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, ['Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx', V1, V2_1]), V1);
     const legacyEnv = parseModelRepos('Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx,Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-onnx');
     assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, legacyEnv), V1);
   });

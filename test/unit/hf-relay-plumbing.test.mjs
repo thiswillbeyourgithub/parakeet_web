@@ -148,7 +148,8 @@ describe('HF relay: renamed repos are migrated before the allowlist is built', (
       run('Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx,Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-onnx'),
       'Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx,Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx',
     );
-    assert.equal(run('Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx'), 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx');
+    assert.equal(run('Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx'), 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx');
+    assert.equal(run('Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx'), 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx');
   });
 });
 

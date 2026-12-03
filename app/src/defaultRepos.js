@@ -22,18 +22,21 @@ export const DEFAULT_DIARIZATION_EMB_REPO = 'csukuangfj/speaker-embedding-models
 /**
  * The French medical fine-tune the app ships for medical dictation. UltiMed v1
  * again since 2026-11-23: v2 turned out WORSE than v1 (owner finding), so v1 is
- * the default and v2 is only offered as an experimental pick.
+ * the default and its retrain, v2.1, is only offered as an experimental pick.
  */
 export const ULTIMED_MODEL_REPO = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
 
-/** UltiMed v2: still offerable, but experimental (often far worse than v1). */
-export const ULTIMED_V2_REPO = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx';
+/**
+ * UltiMed v2.1: the retrain that replaces v2 (v2 was often far worse than v1 on
+ * real dictation). Offered as experimental until it is benchmarked against v1.
+ */
+export const ULTIMED_V2_1_REPO = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
 
 /**
  * Repos the picker labels "(experimental)", lists last, warns about when picked
  * and never remembers as the visitor's choice.
  */
-export const EXPERIMENTAL_REPOS = Object.freeze([ULTIMED_V2_REPO]);
+export const EXPERIMENTAL_REPOS = Object.freeze([ULTIMED_V2_1_REPO]);
 
 /** @param {string|null|undefined} repoId */
 export function isExperimentalRepo(repoId) {
@@ -56,6 +59,8 @@ export function isExperimentalRepo(repoId) {
  *    because neither named a version: whoever saved or configured them wanted
  *    "the UltiMed model", which is v1 again since 2026-11-23 (it was v2 for two
  *    days, until v2 measured worse).
+ *  - 2026-12-03: `-ultra-UltiMed-v2-onnx` renamed to `-ultra-UltiMed-v2.1-onnx`
+ *    (it now holds the v2.1 retrain), so a saved v2 pick or link loads v2.1.
  *
  * A saved pick, a `?model=` link and a VITE_MODEL_REPO entry all go through
  * this map, so none of them silently falls back to the default model.
@@ -65,6 +70,7 @@ export const RENAMED_REPOS = Object.freeze({
   'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-onnx': ULTIMED_MODEL_REPO,
   'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-onnx': 'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx',
   'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-experimental-onnx': 'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx',
+  'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx': ULTIMED_V2_1_REPO,
 });
 
 /**

@@ -449,7 +449,7 @@ const BENCHMARK_UPLOAD_PATH = '/api/signal/benchmark-report';
 
 // A ?model=<query> query param lets a shareable link pin which model repo the
 // page loads, e.g. ?model=ultra-ultimed for Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx
-// (an old link naming a pre-v2 UltiMed repo id resolves to v2 too).
+// (an old link naming a pre-v2 UltiMed repo id resolves to v1 too).
 // Read once at module load (the query string doesn't change within a session).
 //
 // UNLIKE ?phrase_boost above, this one DOES override a returning visitor's
@@ -2054,7 +2054,7 @@ export default function App() {
   // Not usePersistedSetting: a repo that came from ?model= must NOT be written
   // back, or following a link once would silently redefine the visitor's
   // default for every later visit.
-  // An experimental repo (UltiMed v2) is not written either, so the default
+  // An experimental repo (UltiMed v2.1) is not written either, so the default
   // stays the default: the stored pick is left as it was.
   useEffect(() => {
     if (!settingsLoaded || modelRepoFromUrlRef.current || isExperimentalRepo(repoId)) return;

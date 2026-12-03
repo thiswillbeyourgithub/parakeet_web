@@ -184,26 +184,27 @@ test('a saved repo the operator has removed is discarded', async ({ page }) => {
 });
 
 test('an experimental repo is tagged, listed last, warns, and is not remembered', async ({ page }) => {
-  // UltiMed v2 (owner decision 2026-11-23): picking it must warn and must
-  // not survive a reload, or a visitor stays stuck on the worse model.
-  const V2 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx';
-  await page.addInitScript(([v2, base]) => {
-    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: [v2, base].join(',') };
-  }, [V2, BASE]);
+  // UltiMed v2.1 is experimental (as v2 was, owner decision 2026-11-23):
+  // picking it must warn and must not survive a reload, or a visitor stays
+  // stuck on a model that is not the default.
+  const V2_1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
+  await page.addInitScript(([v21, base]) => {
+    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: [v21, base].join(',') };
+  }, [V2_1, BASE]);
   await page.goto('/');
   const picker = await openEngineSettings(page);
   const options = picker.locator('option');
-  await expect(options.nth(1)).toHaveAttribute('value', V2);
-  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v2 (experimental)');
+  await expect(options.nth(1)).toHaveAttribute('value', V2_1);
+  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v2.1 (experimental)');
   await expect(picker).toHaveValue(BASE);
 
   const dialogs = [];
   page.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
-  await picker.selectOption(V2);
+  await picker.selectOption(V2_1);
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs[0]).toContain('experimental');
   await page.waitForTimeout(1500);
-  expect(await readSetting(page, 'modelRepo')).not.toBe(V2);
+  expect(await readSetting(page, 'modelRepo')).not.toBe(V2_1);
 
   await page.reload();
   await expect(await openEngineSettings(page)).toHaveValue(BASE);
