@@ -95,7 +95,12 @@ export const MED_MODE_ALIASES = Object.freeze([
  *    under `*:0.5::fhpn` (strength 0.33), drug lines under `*:1.5::`
  *    (strength 1). Same benchmark: overall WER 4.19% vs 4.20% for a uniform
  *    0.5, drugs set 5.12% to 4.89%; drugs at 2 or 3 were worse (4.28% to
- *    4.41%), bending rare words toward drug names.
+ *    4.41%), bending rare words toward drug names. Rechecked 2026-12-05 for
+ *    UltiMed v2.1 (same grid, int8, beam 5, list split as now): overall WER
+ *    3.38% unboosted, 3.07% at 0.33, 3.03% at 0.67, 3.04% at 1, 3.05% at
+ *    1.5, 3.15% at 2; drugs set 3.86% unboosted, best at 1 (2.59%). v1 in
+ *    the same run: 4.29%, 4.04%, 3.99%, 4.03%, 4.08%, 4.14%. Both models
+ *    peak at 0.67 to 1, so strength 1 stays for both.
  *  - lang is forced to French: the lexicon, the dictation regexes and the model
  *    are all French, so an English UI would misdescribe the station.
  *  - drugFix switches on the drug-name fix layer (lib/drugRules.js), which
