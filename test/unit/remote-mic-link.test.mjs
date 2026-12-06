@@ -9,7 +9,8 @@ import assert from 'node:assert/strict';
 import { parseRemoteMicLink, parseRemoteMicHash } from '../../app/ui/src/lib/remote-mic-link.js';
 
 const ORIGIN = 'https://parakeet.example.org';
-const K = 'q3V0d2l0aC1jbGF1ZGUtY2';
+// A 32-byte QR secret K (43 base64url chars), the size since protocol 5.
+const K = 'Zy9_-xWvUtSrQpOnMlKjIhGfEdCbA0123456789aBcD';
 
 describe('parseRemoteMicLink — valid links', () => {
   test('extracts roomId and secret from a same-origin link', () => {
@@ -98,7 +99,9 @@ describe('parseRemoteMicHash: QR secret K', () => {
   test('a malformed K is refused', () => {
     assert.equal(parseRemoteMicHash('#R:S:tooshort'), null);
     assert.equal(parseRemoteMicHash(`#R:S:${K}x`), null);
-    assert.equal(parseRemoteMicHash('#R:S:' + 'a+b/'.repeat(5) + 'ab'), null);
+    assert.equal(parseRemoteMicHash('#R:S:' + 'a+b/'.repeat(10) + 'abc'), null);
+    // A pre-v5 link carrying a 16-byte K (22 chars) is refused too.
+    assert.equal(parseRemoteMicHash('#R:S:q3V0d2l0aC1jbGF1ZGUtY2'), null);
   });
 
   test('the leading # is optional', () => {

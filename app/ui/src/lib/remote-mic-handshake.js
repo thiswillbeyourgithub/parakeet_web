@@ -4,9 +4,9 @@
  *
  * Built with the help of Claude Code.
  *
- * Protocol v4 handshake (plaintext over the relay, then encrypted):
- *   desktop -> phone  {type:'public-key', key, v:4}
- *   phone -> desktop  {type:'sender-public-key', key, v:4}
+ * Protocol v5 handshake (plaintext over the relay, then encrypted):
+ *   desktop -> phone  {type:'public-key', key, v:5}
+ *   phone -> desktop  {type:'sender-public-key', key, v:5}
  *   both derive the session keys from ECDH + the QR secret K (lib/remote-crypto.js)
  *   each side sends {type:'key-confirm'} as its FIRST encrypted control frame
  * A side only binds the session once the peer's key-confirm decrypts. Its
@@ -16,15 +16,16 @@
  */
 
 /**
- * Wire protocol version, announced in the handshake ({type:'public-key', v:4}
- * and {type:'sender-public-key', v:4}). Bump it whenever the two pages stop
+ * Wire protocol version, announced in the handshake ({type:'public-key', v:5}
+ * and {type:'sender-public-key', v:5}). Bump it whenever the two pages stop
  * understanding each other. The phone page is a separate entry point that can
  * sit open in a tab across a deploy (and an old desktop tab can too), so each
  * side refuses a peer announcing another version instead of failing in
  * confusing ways later. 3: control messages moved inside the encryption.
  * 4: QR secret K in the key derivation, key-confirm instead of the code check.
+ * 5: K grown from 16 to 32 bytes (post-quantum margin, see QR_SECRET_BYTES).
  */
-export const REMOTE_MIC_PROTOCOL = 4;
+export const REMOTE_MIC_PROTOCOL = 5;
 
 /** Whether a handshake message announces our protocol version. */
 export function peerProtocolMatches(msg) {

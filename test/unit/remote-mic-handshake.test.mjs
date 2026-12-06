@@ -62,7 +62,7 @@ describe('key confirmation and plaintext policy', () => {
 // A page left open across a deploy must refuse a peer on another protocol.
 describe('peerProtocolMatches', () => {
   test('only the current version matches', () => {
-    assert.equal(REMOTE_MIC_PROTOCOL, 4);
+    assert.equal(REMOTE_MIC_PROTOCOL, 5);
     assert.equal(peerProtocolMatches({ type: 'public-key', v: REMOTE_MIC_PROTOCOL }), true);
     assert.equal(peerProtocolMatches({ type: 'public-key' }), false);
     assert.equal(peerProtocolMatches({ type: 'public-key', v: REMOTE_MIC_PROTOCOL - 1 }), false);

@@ -31,18 +31,29 @@ async function pair({ qrA, qrB } = {}) {
 }
 
 describe('QR secret K', () => {
-  test('generated secrets are 22-char base64url, 16 bytes, and unique', () => {
+  test('generated secrets are 43-char base64url, 32 bytes, and unique', () => {
+    assert.equal(QR_SECRET_BYTES, 32);
     const k = generateQrSecret();
+    assert.equal(k.length, 43);
     assert.ok(isQrSecret(k), k);
     assert.equal(decodeQrSecret(k).length, QR_SECRET_BYTES);
     assert.notEqual(generateQrSecret(), k);
   });
 
   test('malformed secrets are refused', () => {
-    for (const bad of ['', 'short', 'x'.repeat(23), 'a+b/'.repeat(5) + 'ab', null, 42]) {
+    for (const bad of ['', 'short', 'x'.repeat(42), 'x'.repeat(44), 'a+b/'.repeat(10) + 'abc', null, 42]) {
       assert.equal(isQrSecret(bad), false, String(bad));
     }
     assert.throws(() => decodeQrSecret('nope'), /malformed/);
+  });
+
+  test('a pre-v5 16-byte K (22 chars) is refused', () => {
+    // An old QR still lying around must not pair with only 64 bits of
+    // post-quantum margin.
+    const oldK = 'q3V0d2l0aC1jbGF1ZGUtY2';
+    assert.equal(oldK.length, 22);
+    assert.equal(isQrSecret(oldK), false);
+    assert.throws(() => decodeQrSecret(oldK), /malformed/);
   });
 });
 

@@ -94,9 +94,18 @@ export const DIRECTION_PHONE_TO_DESKTOP = 'phone-to-desktop';
 /** Desktop control messages (stop, pause, audio-settings...) to the phone. */
 export const DIRECTION_DESKTOP_TO_PHONE = 'desktop-to-phone';
 
-/** Bytes of the QR secret K (128 bits, 22 base64url chars). */
-export const QR_SECRET_BYTES = 16;
-const QR_SECRET_RE = /^[A-Za-z0-9_-]{22}$/;
+/**
+ * Bytes of the QR secret K (256 bits, 43 base64url chars).
+ *
+ * K is what keeps a recorded session confidential once a quantum computer
+ * can break the P-256 ECDH (harvest now, decrypt later): the master key is
+ * HKDF(ECDH, salt = label || K), so without K the ECDH output alone is not
+ * enough. Grover's algorithm halves the effective strength of a symmetric
+ * secret, so 16 bytes would only keep 64 bits against a quantum attacker,
+ * while 32 bytes keep 128. Protocol 5 grew K from 16 to 32 bytes.
+ */
+export const QR_SECRET_BYTES = 32;
+const QR_SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
 
 function toBase64Url(bytes) {
     return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -108,7 +117,7 @@ function toBase64Url(bytes) {
  * K, and K is mixed into every session key: a relay that swaps the public
  * keys ends up with keys that cannot decrypt anything. It is distinct from
  * SECRET because SECRET is sent to the server (X-Room-Secret).
- * Example: 'q3V0d2l0aC1jbGF1ZGUtY2'
+ * Example: 'Zy9_-xWvUtSrQpOnMlKjIhGfEdCbA0123456789aBcD'
  * @returns {string}
  */
 export function generateQrSecret() {
@@ -120,13 +129,21 @@ export function isQrSecret(s) {
     return typeof s === 'string' && QR_SECRET_RE.test(s);
 }
 
-/** Decode a QR secret to its 16 bytes; throws on a malformed one. */
+/** Decode a QR secret to its QR_SECRET_BYTES bytes; throws on a malformed one. */
 export function decodeQrSecret(s) {
     if (!isQrSecret(s)) throw new Error('malformed QR secret');
-    const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==');
+    // Restore the '=' padding stripped by toBase64Url, computed from the
+    // length so it stays right whatever QR_SECRET_BYTES is
+    // (43 chars -> 1 '=', 22 chars -> 2 '=').
+    const std = s.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(std + '='.repeat((4 - (std.length % 4)) % 4));
     return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
+// The HKDF label stays at v4 even though the protocol is now 5: the key
+// schedule itself did not change, only the length of K, and a v4 peer is
+// already refused at the handshake by REMOTE_MIC_PROTOCOL. Renaming the label
+// would add nothing but churn.
 export const KDF_LABEL = 'ParakeetWeb-RemoteMic-v4';
 
 function concatBytes(...parts) {
