@@ -847,10 +847,17 @@ function RemoteMicSender() {
                 }
                 ({ roomId, secret, qrSecret } = link);
 
-                // Scrub the secret out of the visible URL before the browser
-                // commits it to history / autocomplete / Chrome Sync / OBS
-                // screenshots of the phone. The secret now lives only in
-                // roomInfoRef for the duration of the session.
+                // Scrub the room secret and K out of the visible URL so they
+                // do not sit in the address bar (screenshots, screen shares,
+                // a copied or shared link, a bookmark). This does NOT remove
+                // them from browser history: when a camera app opens the QR,
+                // the browser records the navigation, full #ROOM:SECRET:K
+                // included, in History (and History sync) before any page
+                // script runs, and no page can delete a history entry;
+                // replaceState only adds a clean entry on top. The in-app
+                // re-scan (parseRemoteMicLink, the `override` path above)
+                // never navigates, so it keeps K out of history. See the
+                // remote-mic threat model in ARCHITECTURE.md.
                 try {
                     window.history.replaceState(
                         null,
@@ -859,9 +866,8 @@ function RemoteMicSender() {
                     );
                 } catch (_) {
                     // history.replaceState is allowed on same-origin pages; if a
-                    // sandboxing edge case blocks it we still proceed because the
-                    // attack surface is the long-term hash residue, not the
-                    // single-page lifetime in memory.
+                    // sandboxing edge case blocks it we still proceed: the scrub
+                    // is address-bar hygiene, not a security boundary.
                 }
             }
 
