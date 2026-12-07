@@ -41,7 +41,7 @@ export const DICTATION_COMMANDS = [
   { group: PUNCT, target: ':', expect: ':', forms: ['deux points'] },
   { group: PUNCT, target: '?', expect: '?', forms: ["point d'interrogation"] },
   { group: PUNCT, target: '!', expect: '!', forms: ["point d'exclamation"] },
-  { group: PUNCT, target: '...', expect: '...', forms: ['points de suspension', 'trois petits points', 'trois points'] },
+  { group: PUNCT, target: '...', expect: '...', forms: ['points de suspension', 'trois petits points'] },
   { group: PUNCT, target: '-', targetKey: 'dictCmdHyphen', expect: '-', forms: ["trait d'union"] },
   { group: PUNCT, target: '"', targetKey: 'dictCmdOpenQuote', expect: '"', forms: ['ouvrez les guillemets', 'ouvrir les guillemets', 'début de citation'] },
   { group: PUNCT, target: '"', targetKey: 'dictCmdCloseQuote', expect: '"', forms: ['fermez les guillemets', 'fin de citation'] },
