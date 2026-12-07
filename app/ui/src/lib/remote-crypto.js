@@ -3,90 +3,156 @@
  * Adapted from WebSend's crypto.js (https://github.com/thiswillbeyourgithub/WebSend).
  * Adapted with the help of Claude Code.
  *
- * Implements ECDH key exchange with AES-GCM encryption for E2E encrypted
- * audio streaming over WebRTC data channels.
+ * Hybrid key exchange: ECDH P-384 (Web Crypto) combined with ML-KEM-1024
+ * (FIPS 203, vendored @noble/post-quantum), then AES-256-GCM over the WebRTC
+ * data channel / relay. Both halves are ephemeral (fresh per handshake), so
+ * the session stays secret as long as EITHER the elliptic-curve half OR the
+ * lattice half holds: a "harvest now, decrypt later" adversary with a
+ * quantum computer breaks P-384 but not ML-KEM, and a flaw found in the
+ * young ML-KEM still leaves P-384.
  *
- * Uses Web Crypto API for all cryptographic operations.
+ * Handshake (suite SUITE = 'P384+MLKEM1024', REMOTE_MIC_PROTOCOL 6):
+ * 1. The desktop generates a P-384 key pair, an ML-KEM-1024 key pair and the
+ *    QR secret K (shown only in the QR fragment).
+ * 2. The desktop sends its key share {type:'public-key'}:
+ *    P-384 point (97 B) || ML-KEM encapsulation key (1568 B).
+ * 3. The phone encapsulates to that key and replies {type:'sender-public-key'}
+ *    with its share: P-384 point (97 B) || ML-KEM ciphertext (1568 B).
+ * 4. Both derive the master key (deriveSessionKeys) and the directional
+ *    AES-GCM keys; the key-confirm (remote-mic-handshake.js) proves both
+ *    ends hold the same keys before anything else is accepted.
+ *
+ * Uses Web Crypto for everything except ML-KEM.
  */
 
+import { ml_kem1024 } from '../../vendor/noble-post-quantum/ml-kem1024.mjs';
+
+/** Cipher suite id, bound into the HKDF info (a future suite derives
+ *  unrelated keys even from identical inputs). */
+export const SUITE = 'P384+MLKEM1024';
+/** Raw P-384 uncompressed point: 0x04 || X(48) || Y(48). */
+export const EC_POINT_BYTES = 97;
+/** ML-KEM-1024 encapsulation key and ciphertext are both 1568 bytes. */
+export const KEM_PART_BYTES = 1568;
+/** Both key shares are point || kem part: 97 + 1568 = 1665 bytes. */
+export const KEY_SHARE_BYTES = EC_POINT_BYTES + KEM_PART_BYTES;
+/** Padded base64 length of a key share: ceil(1665 / 3) * 4 = 2220 chars. */
+const KEY_SHARE_B64_CHARS = Math.ceil(KEY_SHARE_BYTES / 3) * 4;
+const ECDH_SECRET_BYTES = 48;
+const KEM_SECRET_BYTES = 32;
+
+function bytesToBase64(bytes) {
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+}
+
 /**
- * Generate an ECDH key pair using P-256 curve.
- * @returns {Promise<{publicKey: CryptoKey, privateKey: CryptoKey}>}
+ * Generate our ephemeral key material: a P-384 ECDH key pair plus an
+ * ML-KEM-1024 key pair. Only the desktop uses the ML-KEM half (the phone
+ * encapsulates to the desktop's key instead); generating it on both sides
+ * keeps a single key-pair shape for about 1 ms of work.
+ * @returns {Promise<{publicKey: CryptoKey, privateKey: CryptoKey,
+ *   kem: {publicKey: Uint8Array, secretKey: Uint8Array}}>}
  */
 export async function generateKeyPair() {
-    const keyPair = await crypto.subtle.generateKey(
-        { name: 'ECDH', namedCurve: 'P-256' },
-        true,
+    const ec = await crypto.subtle.generateKey(
+        { name: 'ECDH', namedCurve: 'P-384' },
+        true, // extractable: the public point goes into our key share
         ['deriveBits']
     );
-    return keyPair;
+    return { publicKey: ec.publicKey, privateKey: ec.privateKey, kem: ml_kem1024.keygen() };
 }
 
 /**
- * Export public key to base64 for transmission over data channel.
- * @param {CryptoKey} publicKey
- * @returns {Promise<string>} Base64-encoded public key
+ * Decode and validate a base64 key share (either role) before any of it
+ * reaches Web Crypto or ML-KEM. The string length is capped BEFORE the
+ * regex / atob so a hostile peer (or a compromised signaling relay) cannot
+ * make us decode a huge blob. Point-on-curve and the FIPS 203
+ * encapsulation-key modulus check happen later, in importKey / encapsulate.
+ * Example: a 2220-char base64 string -> {raw: 1665 B, point: 97 B, kemPart: 1568 B}
+ * @param {string} b64
+ * @returns {{raw: Uint8Array, point: Uint8Array, kemPart: Uint8Array}}
  */
-export async function exportPublicKey(publicKey) {
-    const exported = await crypto.subtle.exportKey('raw', publicKey);
-    return btoa(String.fromCharCode(...new Uint8Array(exported)));
-}
-
-/**
- * Import a public key from base64.
- * @param {string} base64Key
- * @returns {Promise<CryptoKey>}
- */
-export async function importPublicKey(base64Key) {
-    // Reject anything that isn't a plausible raw P-256 public key before
-    // handing bytes to WebCrypto. Raw uncompressed P-256 is exactly 65 bytes
-    // (0x04 || X || Y); the base64 form is therefore 88 chars including
-    // padding. This guards against a malicious peer (or compromised
-    // signaling relay) sending oversized / malformed input.
-    // Length-cap BEFORE running regex / atob so a hostile peer cannot force a
-    // ~48 KB allocation by sending a 64 KB SCTP message. Padded base64 of a
-    // 65-byte payload is 88 chars; 200 is a comfortable ceiling.
-    if (typeof base64Key !== 'string' || base64Key.length > 200) {
-        throw new Error('importPublicKey: input too long or not a string');
+export function decodeKeyShare(b64) {
+    if (typeof b64 !== 'string' || b64.length > KEY_SHARE_B64_CHARS
+        || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) {
+        throw new Error('decodeKeyShare: invalid key share encoding');
     }
-    if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64Key)) {
-        throw new Error('importPublicKey: input is not valid base64');
-    }
-    let binaryString;
+    let bin;
     try {
-        binaryString = atob(base64Key);
+        bin = atob(b64);
     } catch {
-        throw new Error('importPublicKey: base64 decode failed');
+        throw new Error('decodeKeyShare: invalid key share encoding');
     }
-    if (binaryString.length !== 65 || binaryString.charCodeAt(0) !== 0x04) {
-        throw new Error(`importPublicKey: expected 65-byte uncompressed P-256 key, got ${binaryString.length} bytes`);
+    if (bin.length !== KEY_SHARE_BYTES || bin.charCodeAt(0) !== 0x04) {
+        throw new Error(`decodeKeyShare: expected ${KEY_SHARE_BYTES} bytes starting with an uncompressed P-384 point, got ${bin.length} bytes`);
     }
-    const bytes = new Uint8Array(65);
-    for (let i = 0; i < 65; i++) {
-        bytes[i] = binaryString.charCodeAt(i);
-    }
-    return crypto.subtle.importKey(
-        'raw', bytes,
-        { name: 'ECDH', namedCurve: 'P-256' },
-        true,
-        []
-    );
+    const raw = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return { raw, point: raw.subarray(0, EC_POINT_BYTES), kemPart: raw.subarray(EC_POINT_BYTES) };
 }
 
 /**
- * receiverPub || senderPub as raw bytes, the one canonical byte order both
- * the HKDF info uses.
- * @param {CryptoKey} receiverPub
- * @param {CryptoKey} senderPub
- * @returns {Promise<Uint8Array>}
+ * The desktop's key share: P-384 point || ML-KEM encapsulation key.
+ * @param {{publicKey: CryptoKey, kem: {publicKey: Uint8Array}}} keyPair - from generateKeyPair()
+ * @returns {Promise<string>} base64 (2220 chars)
  */
-async function concatPairPublicKeys(receiverPub, senderPub) {
-    const aBytes = new Uint8Array(await crypto.subtle.exportKey('raw', receiverPub));
-    const bBytes = new Uint8Array(await crypto.subtle.exportKey('raw', senderPub));
-    const combined = new Uint8Array(aBytes.length + bBytes.length);
-    combined.set(aBytes, 0);
-    combined.set(bBytes, aBytes.length);
-    return combined;
+export async function exportDesktopShare(keyPair) {
+    const point = new Uint8Array(await crypto.subtle.exportKey('raw', keyPair.publicKey));
+    return bytesToBase64(concatBytes(point, keyPair.kem.publicKey));
+}
+
+/**
+ * ECDH half: import the peer's P-384 point (Web Crypto rejects points off
+ * the curve) and derive the 48-byte shared secret.
+ */
+async function ecdhBits(privateKey, peerPoint) {
+    const peer = await crypto.subtle.importKey(
+        'raw', peerPoint, { name: 'ECDH', namedCurve: 'P-384' }, false, []);
+    return new Uint8Array(await crypto.subtle.deriveBits(
+        { name: 'ECDH', public: peer }, privateKey, ECDH_SECRET_BYTES * 8));
+}
+
+/**
+ * Desktop side: decapsulate the phone's ML-KEM ciphertext, run ECDH against
+ * the phone's point, and derive the session keys. ML-KEM decapsulation never
+ * fails on a well-sized ciphertext (implicit rejection yields an unrelated
+ * secret), so a tampered ciphertext just makes the key-confirm fail.
+ * @param {Object} keyPair - from generateKeyPair()
+ * @param {string} phoneShareB64 - the phone's 'sender-public-key' payload
+ * @param {string} qrSecret - K
+ * @returns {Promise<{master: CryptoKey, phoneToDesktop: CryptoKey, desktopToPhone: CryptoKey}>}
+ */
+export async function desktopSession(keyPair, phoneShareB64, qrSecret) {
+    const peer = decodeKeyShare(phoneShareB64);
+    const ours = decodeKeyShare(await exportDesktopShare(keyPair));
+    const kemSecret = ml_kem1024.decapsulate(peer.kemPart, keyPair.kem.secretKey);
+    const ecdhSecret = await ecdhBits(keyPair.privateKey, peer.point);
+    return deriveSessionKeys({ ecdhSecret, kemSecret, desktopShare: ours.raw, phoneShare: peer.raw, qrSecret });
+}
+
+/**
+ * Phone side: encapsulate to the desktop's ML-KEM key, run ECDH against the
+ * desktop's point, and derive the session keys. Returns our share
+ * (point || ciphertext) for the caller to send back; a second encapsulation
+ * would be a different secret, so the caller must not run this twice for one
+ * handshake (remote-mic-entry.jsx ignores duplicate 'public-key' messages).
+ * @param {Object} keyPair - from generateKeyPair()
+ * @param {string} desktopShareB64 - the desktop's 'public-key' payload
+ * @param {string} qrSecret - K
+ * @returns {Promise<{phoneShare: string, keys: {master: CryptoKey, phoneToDesktop: CryptoKey, desktopToPhone: CryptoKey}}>}
+ */
+export async function phoneSession(keyPair, desktopShareB64, qrSecret) {
+    const peer = decodeKeyShare(desktopShareB64);
+    // Throws on an encapsulation key that fails the FIPS 203 modulus check.
+    const { cipherText, sharedSecret } = ml_kem1024.encapsulate(peer.kemPart);
+    const point = new Uint8Array(await crypto.subtle.exportKey('raw', keyPair.publicKey));
+    const ourRaw = concatBytes(point, cipherText);
+    const ecdhSecret = await ecdhBits(keyPair.privateKey, peer.point);
+    const keys = await deriveSessionKeys({
+        ecdhSecret, kemSecret: sharedSecret, desktopShare: peer.raw, phoneShare: ourRaw, qrSecret,
+    });
+    return { phoneShare: bytesToBase64(ourRaw), keys };
 }
 
 /** Phone audio and phone control messages to the desktop. */
@@ -97,12 +163,14 @@ export const DIRECTION_DESKTOP_TO_PHONE = 'desktop-to-phone';
 /**
  * Bytes of the QR secret K (256 bits, 43 base64url chars).
  *
- * K is what keeps a recorded session confidential once a quantum computer
- * can break the P-256 ECDH (harvest now, decrypt later): the master key is
- * HKDF(ECDH, salt = label || K), so without K the ECDH output alone is not
- * enough. Grover's algorithm halves the effective strength of a symmetric
- * secret, so 16 bytes would only keep 64 bits against a quantum attacker,
- * while 32 bytes keep 128. Protocol 5 grew K from 16 to 32 bytes.
+ * K is a post-quantum safeguard on top of ML-KEM (like a WireGuard PSK): the
+ * master key is HKDF(ECDH || ML-KEM, salt = label || K), so an attacker who
+ * records a session today and later breaks both key-exchange halves still
+ * needs K. It only helps while K stays secret, which is why the hybrid KEM
+ * exists (a photographed QR or a synced browser history can leak K, see the
+ * threat model). Grover's algorithm halves the effective strength of a
+ * symmetric secret, so 16 bytes would only keep 64 bits against a quantum
+ * attacker, while 32 bytes keep 128. Protocol 5 grew K from 16 to 32 bytes.
  */
 export const QR_SECRET_BYTES = 32;
 const QR_SECRET_RE = /^[A-Za-z0-9_-]{43}$/;
@@ -140,11 +208,10 @@ export function decodeQrSecret(s) {
     return Uint8Array.from(bin, (c) => c.charCodeAt(0));
 }
 
-// The HKDF label stays at v4 even though the protocol is now 5: the key
-// schedule itself did not change, only the length of K, and a v4 peer is
-// already refused at the handshake by REMOTE_MIC_PROTOCOL. Renaming the label
-// would add nothing but churn.
-export const KDF_LABEL = 'ParakeetWeb-RemoteMic-v4';
+// Version label bound into every HKDF salt/info (master, directions, rekey
+// chain in remote-mic-rekey.js). v6 since the hybrid key schedule of
+// protocol 6 (it stayed at v4 through protocol 5, which only grew K).
+export const KDF_LABEL = 'ParakeetWeb-RemoteMic-v6';
 
 function concatBytes(...parts) {
     const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
@@ -154,37 +221,54 @@ function concatBytes(...parts) {
 }
 
 /**
- * Session master secret, as a non-extractable HKDF key:
- *   HKDF-SHA256(ikm = ECDH(priv, theirPub),
- *               salt = utf8('ParakeetWeb-RemoteMic-v4') || K,
- *               info = utf8('ParakeetWeb-RemoteMic-v4|master|') || receiverPub || senderPub)
- * Binding both public keys (receiver first, on BOTH sides) and K means the
- * two ends only agree when nobody swapped a key and both read the same QR.
+ * Session master secret, as a non-extractable HKDF key. Callers normally go
+ * through desktopSession / phoneSession.
  *
- * @param {CryptoKey} privateKey - Our ECDH private key
- * @param {CryptoKey} theirPublicKey - Their ECDH public key
- * @param {{receiverPub: CryptoKey, senderPub: CryptoKey, qrSecret: string}} pair
+ *   ikm        = ECDH-P384 secret (48 B) || ML-KEM-1024 secret (32 B)
+ *   transcript = SHA-256(desktopShare || phoneShare)       (1665 + 1665 B -> 32 B)
+ *   master     = HKDF-SHA256(ikm,
+ *                  salt = utf8('ParakeetWeb-RemoteMic-v6') || K,           (24 + 32 B)
+ *                  info = utf8('ParakeetWeb-RemoteMic-v6|P384+MLKEM1024|master|') || transcript)
+ *
+ * Concatenating both secrets as HKDF input is the standard hybrid combiner
+ * (as in TLS X25519MLKEM768): the output is secret if either input is.
+ * Binding both full shares (points AND the KEM key / ciphertext) through the
+ * transcript hash means a MITM who changes any byte of either share changes
+ * master, and K means the two ends only agree when both read the same QR.
+ * The shares are hashed rather than put in info raw because OpenSSL-backed
+ * Web Crypto (Node) caps HKDF info at 1024 bytes; both are fixed-size, so the
+ * concatenation is unambiguous. Order is by role (desktop first), on BOTH sides.
+ *
+ * @param {{ecdhSecret: Uint8Array, kemSecret: Uint8Array,
+ *   desktopShare: Uint8Array, phoneShare: Uint8Array, qrSecret: string}} binding
  * @returns {Promise<CryptoKey>}
  */
-export async function deriveMasterKey(privateKey, theirPublicKey, pair) {
-    if (!pair || !pair.receiverPub || !pair.senderPub) {
-        throw new Error('deriveMasterKey: receiverPub and senderPub are required');
+export async function deriveMasterKey(binding) {
+    const { ecdhSecret, kemSecret, desktopShare, phoneShare, qrSecret } = binding || {};
+    const k = decodeQrSecret(qrSecret);
+    const sized = (v, n) => ArrayBuffer.isView(v) && v.byteLength === n;
+    if (!sized(ecdhSecret, ECDH_SECRET_BYTES) || !sized(kemSecret, KEM_SECRET_BYTES)
+        || !sized(desktopShare, KEY_SHARE_BYTES) || !sized(phoneShare, KEY_SHARE_BYTES)) {
+        throw new Error('deriveMasterKey: malformed binding');
     }
-    const k = decodeQrSecret(pair.qrSecret);
     const enc = new TextEncoder();
-    const ikm = await crypto.subtle.deriveBits({ name: 'ECDH', public: theirPublicKey }, privateKey, 256);
-    const ikmKey = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
-    const info = concatBytes(enc.encode(`${KDF_LABEL}|master|`), await concatPairPublicKeys(pair.receiverPub, pair.senderPub));
+    const transcript = new Uint8Array(await crypto.subtle.digest('SHA-256', concatBytes(desktopShare, phoneShare)));
+    const ikm = await crypto.subtle.importKey('raw', concatBytes(ecdhSecret, kemSecret), 'HKDF', false, ['deriveBits']);
     const master = await crypto.subtle.deriveBits(
-        { name: 'HKDF', hash: 'SHA-256', salt: concatBytes(enc.encode(KDF_LABEL), k), info },
-        ikmKey, 256,
+        {
+            name: 'HKDF',
+            hash: 'SHA-256',
+            salt: concatBytes(enc.encode(KDF_LABEL), k),
+            info: concatBytes(enc.encode(`${KDF_LABEL}|${SUITE}|master|`), transcript),
+        },
+        ikm, 256,
     );
     return crypto.subtle.importKey('raw', master, 'HKDF', false, ['deriveKey', 'deriveBits']);
 }
 
 /**
  * Directional AES-GCM key of one key epoch:
- *   HKDF(master, salt = empty, info = utf8('ParakeetWeb-RemoteMic-v4|<direction>|<epoch>'))
+ *   HKDF(master, salt = empty, info = utf8('ParakeetWeb-RemoteMic-v6|<direction>|<epoch>'))
  * Each side encrypts with its own direction and decrypts with the other, so a
  * frame reflected back to its sender never authenticates.
  *
@@ -205,13 +289,11 @@ export function deriveDirectionKey(master, direction, epoch = 0) {
 
 /**
  * Both directional keys of a session (epoch 0) plus the master they came from.
- * @param {CryptoKey} privateKey
- * @param {CryptoKey} theirPublicKey
- * @param {{receiverPub: CryptoKey, senderPub: CryptoKey, qrSecret: string}} pair
+ * @param {Object} binding - see deriveMasterKey
  * @returns {Promise<{master: CryptoKey, phoneToDesktop: CryptoKey, desktopToPhone: CryptoKey}>}
  */
-export async function deriveSessionKeys(privateKey, theirPublicKey, pair) {
-    const master = await deriveMasterKey(privateKey, theirPublicKey, pair);
+export async function deriveSessionKeys(binding) {
+    const master = await deriveMasterKey(binding);
     const [phoneToDesktop, desktopToPhone] = await Promise.all([
         deriveDirectionKey(master, DIRECTION_PHONE_TO_DESKTOP),
         deriveDirectionKey(master, DIRECTION_DESKTOP_TO_PHONE),
