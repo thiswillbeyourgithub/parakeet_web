@@ -2,7 +2,7 @@
 //
 // Each direction owns a hash chain rooted at the session master key:
 //   chain_0     = master
-//   chain_{n+1} = HKDF(chain_n, info = 'ParakeetWeb-RemoteMic-v4|<direction>|chain|<n>')
+//   chain_{n+1} = HKDF(chain_n, info = 'ParakeetWeb-RemoteMic-v6|<direction>|chain|<n>')
 //   key_n       = deriveDirectionKey(chain_n, direction, n)
 // so key_0 is exactly the key deriveSessionKeys hands out, and once a side has
 // moved to epoch n+1 it drops chain_n and key_n. Since HKDF only runs forward,

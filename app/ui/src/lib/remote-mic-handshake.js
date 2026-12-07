@@ -4,28 +4,31 @@
  *
  * Built with the help of Claude Code.
  *
- * Protocol v5 handshake (plaintext over the relay, then encrypted):
- *   desktop -> phone  {type:'public-key', key, v:5}
- *   phone -> desktop  {type:'sender-public-key', key, v:5}
- *   both derive the session keys from ECDH + the QR secret K (lib/remote-crypto.js)
+ * Protocol v6 handshake (plaintext over the relay, then encrypted):
+ *   desktop -> phone  {type:'public-key', key, v:6}         key = P-384 point || ML-KEM-1024 encapsulation key
+ *   phone -> desktop  {type:'sender-public-key', key, v:6}  key = P-384 point || ML-KEM-1024 ciphertext
+ *   both derive the session keys from ECDH + ML-KEM + the QR secret K,
+ *   bound to the suite id and a hash of both shares (lib/remote-crypto.js)
  *   each side sends {type:'key-confirm'} as its FIRST encrypted control frame
  * A side only binds the session once the peer's key-confirm decrypts. Its
  * AES-GCM tag proves the peer derived the same key, i.e. saw the same two
- * public keys and the same K: that is the transcript MAC, and it is what
+ * key shares and the same K: that is the transcript MAC, and it is what
  * replaced the human fingerprint comparison of v3.
  */
 
 /**
- * Wire protocol version, announced in the handshake ({type:'public-key', v:5}
- * and {type:'sender-public-key', v:5}). Bump it whenever the two pages stop
+ * Wire protocol version, announced in the handshake ({type:'public-key', v:6}
+ * and {type:'sender-public-key', v:6}). Bump it whenever the two pages stop
  * understanding each other. The phone page is a separate entry point that can
  * sit open in a tab across a deploy (and an old desktop tab can too), so each
  * side refuses a peer announcing another version instead of failing in
  * confusing ways later. 3: control messages moved inside the encryption.
  * 4: QR secret K in the key derivation, key-confirm instead of the code check.
  * 5: K grown from 16 to 32 bytes (post-quantum margin, see QR_SECRET_BYTES).
+ * 6: hybrid ECDH P-384 + ML-KEM-1024 key exchange, suite id and a transcript
+ *    hash of both key shares bound into the HKDF.
  */
-export const REMOTE_MIC_PROTOCOL = 5;
+export const REMOTE_MIC_PROTOCOL = 6;
 
 /** Whether a handshake message announces our protocol version. */
 export function peerProtocolMatches(msg) {

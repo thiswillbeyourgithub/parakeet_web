@@ -21,8 +21,8 @@ import { RemoteMicRTC } from '../lib/remote-webrtc.js';
 import { resamplePcmTo16k, createWavBlob } from '../lib/audio.js';
 import { sanitizeDeviceName } from '../lib/format.js';
 import {
-    generateKeyPair, exportPublicKey, importPublicKey,
-    deriveSessionKeys, generateQrSecret, DIRECTION_PHONE_TO_DESKTOP, DIRECTION_DESKTOP_TO_PHONE
+    generateKeyPair, exportDesktopShare, desktopSession,
+    generateQrSecret, DIRECTION_PHONE_TO_DESKTOP, DIRECTION_DESKTOP_TO_PHONE
 } from '../lib/remote-crypto.js';
 import {
     waitForDecision, KEY_CONFIRM,
@@ -150,7 +150,7 @@ export function useRemoteMic({
   // confirm decrypts, so nothing else treats the session as bound early.
   const remoteMicPendingRef = useRef(null);
   // F-137: synchronous handshake-in-progress flag. remoteMicPendingRef is
-  // only set after several awaits (importPublicKey, key derivation), so a
+  // only set after several awaits (ML-KEM decapsulation, key derivation), so a
   // flood of sender-public-key messages would otherwise all pass the
   // duplicate guard before any of them reached the assignment.
   const remoteMicHandshakeInProgressRef = useRef(false);
@@ -314,9 +314,11 @@ export function useRemoteMic({
         qrSecret = generateQrSecret();
       }
 
-      // Generate ECDH key pair for E2E encryption
+      // Fresh hybrid key material (ECDH P-384 + ML-KEM-1024) for this room:
+      // our share is the P-384 point || ML-KEM encapsulation key (2220
+      // base64 chars), sent in {type:'public-key'}.
       const keyPair = await generateKeyPair();
-      const ourKeyBase64 = await exportPublicKey(keyPair.publicKey);
+      const ourKeyBase64 = await exportDesktopShare(keyPair);
 
       rtc.onDisconnected = () => {
         console.log('[RemoteMic] Disconnected');
@@ -582,18 +584,18 @@ export function useRemoteMic({
                 return;
               }
               remoteMicHandshakeInProgressRef.current = true;
-              // Both directional keys, bound to both public keys and to the
-              // QR secret K the relay never sees (lib/remote-crypto.js).
-              const theirKey = await importPublicKey(msg.key);
-              const sessionKeys = await deriveSessionKeys(keyPair.privateKey, theirKey, { receiverPub: keyPair.publicKey, senderPub: theirKey, qrSecret });
+              // Both directional keys: decapsulate the phone's ML-KEM
+              // ciphertext, ECDH against its point, bound to both key shares
+              // and to the QR secret K the relay never sees (lib/remote-crypto.js).
+              const sessionKeys = await desktopSession(keyPair, msg.key, qrSecret);
               const channel = createFrameChannel(createSendRatchet(sessionKeys.master, DIRECTION_DESKTOP_TO_PHONE), rtc,
                 (err) => console.warn('[RemoteMic] Encrypt/send error:', err.message));
               const frames = createFrameVerifier();
               // Key confirmation replaces the v3 fingerprint check: the
               // phone's first encrypted frame must be a key-confirm that
               // decrypts under our phone-to-desktop key, which only happens
-              // when it saw the same two public keys and the same K. A relay
-              // that swapped keys cannot produce it (binary path below).
+              // when it saw the same two key shares and the same K. A relay
+              // that swapped shares cannot produce it (binary path below).
               const confirmed = await waitForDecision((resolve) => {
                 remoteMicPendingRef.current = { key: createRecvRatchet(sessionKeys.master, DIRECTION_PHONE_TO_DESKTOP), frames, channel, resolve };
                 channel.sendControl(KEY_CONFIRM);
@@ -642,9 +644,9 @@ export function useRemoteMic({
             // F-86: a throw inside any control-message handler used to
             // be only console.error'd, leaving the UI in 'waiting' or
             // 'connecting' with the QR still up and no user-visible
-            // indication of failure. importPublicKey throws on
-            // malformed base64 / wrong byte length, deriveSessionKeys
-            // throws on incompatible curve points, and the in-flight
+            // indication of failure. desktopSession throws on
+            // malformed base64 / wrong share length or a P-384 point
+            // off the curve, and the in-flight
             // confirm wait would dangle. Tear the session down so
             // the user can retry instead of staring at a wedged modal.
             console.error('[RemoteMic] Error handling control message:', e);

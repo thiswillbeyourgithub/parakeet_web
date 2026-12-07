@@ -3,7 +3,7 @@
  * Built with the help of Claude Code.
  *
  * Opens from QR code URL, captures microphone audio, encrypts it with
- * ECDH + AES-GCM, and streams PCM chunks over a WebRTC data channel
+ * a hybrid ECDH P-384 + ML-KEM-1024 key exchange and AES-GCM, and streams PCM chunks over a WebRTC data channel
  * to the computer running ParakeetWeb.
  *
  * Supports multiple recordings in a row (Stop → Start New), Pause/Resume,
@@ -15,8 +15,8 @@ import { createRoot } from 'react-dom/client';
 import '../vendor/atkinson-hyperlegible-next/fonts.css';
 import { RemoteMicRTC } from './lib/remote-webrtc.js';
 import {
-    generateKeyPair, exportPublicKey, importPublicKey,
-    deriveSessionKeys, DIRECTION_PHONE_TO_DESKTOP, DIRECTION_DESKTOP_TO_PHONE
+    generateKeyPair, phoneSession,
+    DIRECTION_PHONE_TO_DESKTOP, DIRECTION_DESKTOP_TO_PHONE
 } from './lib/remote-crypto.js';
 import {
     waitForDecision, KEY_CONFIRM,
@@ -161,7 +161,7 @@ function RemoteMicSender() {
     // the confirm decrypts, so nothing treats the session as bound early.
     const pendingRef = useRef(null);
     // F-137: synchronous handshake-in-progress flag. pendingRef is only set
-    // after several awaits (generateKeyPair, importPublicKey, key
+    // after several awaits (generateKeyPair, ML-KEM encapsulation, key
     // derivation), so back-to-back public-key messages would otherwise all
     // pass the duplicate guard. Set true before the first await.
     const handshakeInProgressRef = useRef(false);
@@ -1042,19 +1042,18 @@ function RemoteMicSender() {
                                 return;
                             }
                             setStatus(STATUS.WAITING_KEY);
+                            // Encapsulate to the computer's ML-KEM key and run
+                            // ECDH against its P-384 point. Runs once per
+                            // handshake (the duplicate guard above): a second
+                            // encapsulation would be a different secret. The
+                            // QR secret K (never seen by the signaling server)
+                            // and both key shares are mixed into HKDF: a relay
+                            // that swapped shares derives different keys and
+                            // the key-confirm frames below fail to decrypt.
                             const keyPair = await generateKeyPair();
-                            const theirKey = await importPublicKey(msg.key);
-                            // The QR secret K (never seen by the signaling
-                            // server) is mixed into HKDF: a relay that swapped
-                            // public keys derives different keys and the
-                            // key-confirm frames below fail to decrypt.
-                            const sessionKeys = await deriveSessionKeys(keyPair.privateKey, theirKey, {
-                                receiverPub: theirKey,
-                                senderPub: keyPair.publicKey,
-                                qrSecret: roomInfoRef.current?.qrSecret,
-                            });
-                            const ourKeyBase64 = await exportPublicKey(keyPair.publicKey);
-                            rtc.sendMessage({ type: 'sender-public-key', key: ourKeyBase64, v: REMOTE_MIC_PROTOCOL });
+                            const { phoneShare, keys: sessionKeys } = await phoneSession(
+                                keyPair, msg.key, roomInfoRef.current?.qrSecret);
+                            rtc.sendMessage({ type: 'sender-public-key', key: phoneShare, v: REMOTE_MIC_PROTOCOL });
 
                             // Key confirmation: send our encrypted key-confirm
                             // and wait for the computer's. onBinary binds the
