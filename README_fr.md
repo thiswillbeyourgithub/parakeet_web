@@ -667,6 +667,8 @@ Certaines listes de phrase boosting fournies incluent des noms de bactéries dé
 
 La police de l'interface, [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) du Braille Institute, est fournie sous **SIL Open Font License 1.1** (voir `app/ui/vendor/atkinson-hyperlegible-next/LICENSE`).
 
+L'échange de clés post-quantique du micro distant utilise ML-KEM-1024 de [@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum) par Paul Miller, fourni sous **licence MIT** (voir `app/ui/vendor/noble-post-quantum/LICENSE`).
+
 ### Remerciements
 
 - **[ysdede/parakeet.js](https://github.com/ysdede/parakeet.js)** – Projet original dont celui-ci est forké

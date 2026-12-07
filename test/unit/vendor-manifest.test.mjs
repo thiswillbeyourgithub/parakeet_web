@@ -38,3 +38,13 @@ test('vendor/package.json pins exactly the npm packages vendored, at their vendo
   const manifest = JSON.parse(readFileSync(join(VENDOR_DIR, 'package.json'), 'utf8'));
   assert.deepEqual(manifest.dependencies, vendoredFromSourceMd());
 });
+
+// The noble ML-KEM bundle is a hand-built file, not tarball bytes, so the
+// SOURCE.md triplet alone cannot prove the file was rebuilt: its banner must
+// carry the same version (bumping the pin without rebuilding fails here).
+test('noble-post-quantum bundle banner matches its pinned version', () => {
+  const manifest = JSON.parse(readFileSync(join(VENDOR_DIR, 'package.json'), 'utf8'));
+  const bundle = readFileSync(join(VENDOR_DIR, 'noble-post-quantum', 'ml-kem1024.mjs'), 'utf8');
+  const banner = bundle.match(/^\/\*! @noble\/post-quantum v(\S+) /)?.[1];
+  assert.equal(banner, manifest.dependencies['@noble/post-quantum']);
+});

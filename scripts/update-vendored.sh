@@ -13,6 +13,9 @@
 # git-only (GoogleChromeLabs/dictation_support) and requires running their
 # build to produce dist/index.js. Refresh that one by hand per the procedure
 # in app/ui/vendor/dictation_support/SOURCE.md.
+# Does NOT update app/ui/vendor/noble-post-quantum/ either: its file is a
+# single-file esbuild bundle of the npm package, rebuilt by hand per that
+# folder's SOURCE.md.
 #
 # Per CLAUDE.md, this script must only be run when the user explicitly asks
 # for a vendored-deps refresh. Run it from the repo root.
@@ -254,6 +257,10 @@ for target in "$@"; do
       echo "dictation_support is git-only; refresh it manually per app/ui/vendor/dictation_support/SOURCE.md" >&2
       exit 2
       ;;
+    noble-post-quantum|@noble/post-quantum)
+      echo "noble-post-quantum is a hand-built esbuild bundle; rebuild it per app/ui/vendor/noble-post-quantum/SOURCE.md" >&2
+      exit 2
+      ;;
     *)
       echo "ERROR: unknown target '$target' (expected: preact, onnxruntime-web)" >&2
       exit 2
@@ -263,4 +270,4 @@ done
 
 echo
 echo "Reminder: review the diff, run a build, and refresh the README screenshot"
-echo "before committing. dictation_support must still be refreshed by hand."
+echo "before committing. dictation_support and noble-post-quantum must still be refreshed by hand."

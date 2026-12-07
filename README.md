@@ -652,6 +652,8 @@ Some bundled phrase-boosting lists include bacterial names derived from LPSN (Li
 
 The interface font, [Atkinson Hyperlegible Next](https://github.com/googlefonts/atkinson-hyperlegible-next) by the Braille Institute, is bundled under the **SIL Open Font License 1.1** (see `app/ui/vendor/atkinson-hyperlegible-next/LICENSE`).
 
+The remote-mic post-quantum key exchange uses ML-KEM-1024 from [@noble/post-quantum](https://github.com/paulmillr/noble-post-quantum) by Paul Miller, bundled under the **MIT License** (see `app/ui/vendor/noble-post-quantum/LICENSE`).
+
 ### Acknowledgments
 
 - **[ysdede/parakeet.js](https://github.com/ysdede/parakeet.js)** – Original project this is forked from
