@@ -278,3 +278,66 @@ describe('relay slots bound to role', () => {
     assert.equal((await handshake(roomId, secret)).status, 409);
   });
 });
+
+describe('phone secret rotation (retires the QR credential after binding)', () => {
+  const rotate = (roomId, secret) => apiPost(srv, `/api/rooms/${roomId}/phone-secret`, {}, secret);
+  const lpUp = (roomId, secret, token) => fetch(`${srv.baseUrl}/api/rooms/${roomId}/relay/up`, {
+    method: 'POST',
+    headers: { Origin: srv.origin, 'X-Room-Secret': secret, 'X-Slot-Token': token, 'Content-Type': 'application/octet-stream' },
+    body: new Uint8Array(16),
+  });
+
+  test('the old phone secret is rejected and the new one accepted', async () => {
+    const { roomId, secret, hostSecret } = await createRoom(srv);
+    const res = await rotate(roomId, hostSecret);
+    assert.equal(res.status, 200);
+    const { secret: fresh } = await res.json();
+    assert.match(fresh, /^[A-Za-z0-9_-]{22}$/);
+    assert.notEqual(fresh, secret);
+
+    assert.equal((await apiGet(srv, `/api/rooms/${roomId}`, secret)).status, 401);
+    assert.equal((await apiGet(srv, `/api/rooms/${roomId}/offer`, secret)).status, 401);
+    assert.equal((await apiPost(srv, `/api/rooms/${roomId}/relay/handshake`, {}, secret)).status, 401);
+    assert.equal((await apiGet(srv, `/api/rooms/${roomId}`, fresh)).status, 200);
+    const claim = await apiPost(srv, `/api/rooms/${roomId}/relay/handshake`, {}, fresh);
+    assert.equal(claim.status, 200);
+    assert.equal((await claim.json()).slot, 'b');
+    // The host credential is untouched
+    assert.equal((await apiGet(srv, `/api/rooms/${roomId}`, hostSecret)).status, 200);
+  });
+
+  test('rotation requires the desktop credential', async () => {
+    const { roomId, secret } = await createRoom(srv);
+    assert.equal((await rotate(roomId, secret)).status, 401, 'the phone/QR secret cannot rotate');
+    assert.equal((await rotate(roomId, 'wrong-secret')).status, 401);
+    assert.equal((await rotate(roomId)).status, 401);
+    assert.equal((await apiGet(srv, `/api/rooms/${roomId}`, secret)).status, 200, 'a refused rotation changes nothing');
+  });
+
+  test('the live phone LP slot survives a rotation, the retired secret alone opens nothing', async () => {
+    const { roomId, secret, hostSecret } = await createRoom(srv);
+    const claim = await apiPost(srv, `/api/rooms/${roomId}/relay/handshake`, {}, secret);
+    const { token } = await claim.json();
+    assert.equal((await rotate(roomId, hostSecret)).status, 200);
+
+    // The bound phone keeps sending with the secret its slot was claimed with
+    assert.equal((await lpUp(roomId, secret, token)).status, 204);
+    // A wrong token with the retired secret is an auth failure, not a slot miss
+    assert.equal((await lpUp(roomId, secret, 'f'.repeat(32))).status, 401);
+    assert.equal((await lpUp(roomId, secret, '')).status, 401);
+
+    // Once the slot is gone (re-arm), the retired secret is worthless
+    assert.equal((await apiPost(srv, `/api/rooms/${roomId}/rearm`, {}, hostSecret)).status, 200);
+    assert.equal((await lpUp(roomId, secret, token)).status, 401);
+    assert.equal((await apiPost(srv, `/api/rooms/${roomId}/relay/handshake`, {}, secret)).status, 401);
+  });
+
+  test('a second rotation retires the first replacement too', async () => {
+    const { roomId, hostSecret } = await createRoom(srv);
+    const first = (await (await rotate(roomId, hostSecret)).json()).secret;
+    const second = (await (await rotate(roomId, hostSecret)).json()).secret;
+    assert.notEqual(first, second);
+    assert.equal((await apiGet(srv, `/api/rooms/${roomId}`, first)).status, 401);
+    assert.equal((await apiGet(srv, `/api/rooms/${roomId}`, second)).status, 200);
+  });
+});

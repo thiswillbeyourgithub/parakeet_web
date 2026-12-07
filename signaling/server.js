@@ -587,15 +587,19 @@ function roomRoleForSecret(room, providedSecret) {
 // the given roles. Always return the same shape for "room missing", "secret
 // wrong" and "wrong role" so an unauthenticated client cannot use the response
 // code as an enumeration oracle over the 30-bit room ID space.
-function requireRoomRole(...roles) {
+function roomRoleMiddleware(resolveRole, roles) {
     return (req, res, next) => {
         const room = rooms.get(req.params.id);
-        const role = roomRoleForSecret(room, req.headers['x-room-secret']);
+        const role = resolveRole(room, req);
         if (!role || !roles.includes(role)) return res.status(401).json({ error: 'Invalid room secret' });
         req.room = room;
         req.roomRole = role;
         next();
     };
+}
+
+function requireRoomRole(...roles) {
+    return roomRoleMiddleware((room, req) => roomRoleForSecret(room, req.headers['x-room-secret']), roles);
 }
 
 const validateRoomSecret = requireRoomRole('host', 'phone');
@@ -1295,6 +1299,20 @@ app.get('/api/rooms/:id/ice/answer', rateLimitMiddleware('general'), requireHost
 // fixed slots a QR holder can only ever compete for the phone's own slot.
 const RELAY_SLOT_FOR_ROLE = { host: 'a', phone: 'b' };
 
+// Retire the QR's phone credential once a phone has bound (key-confirm
+// both ways): the desktop calls this over its host credential, the server
+// mints the replacement, and the desktop hands it to the bound phone
+// inside the E2E channel. The retired secret (still readable in the
+// phone browser's History via the QR deep link) then opens nothing: no
+// room lookup, no offer/ICE, no relay handshake. The phone's live LP slot
+// keeps working through requireLpSecret below, so rotating mid-session
+// does not cut the transport. No request body, so nothing to validate.
+app.post('/api/rooms/:id/phone-secret', rateLimitMiddleware('general'), requireHost, (req, res) => {
+    req.room.secret = generateRoomSecret();
+    debugLog('SIGNALING', `Room ${req.params.id} phone secret rotated`);
+    res.json({ secret: req.room.secret });
+});
+
 // Claim the caller's role slot; 409 if it is already held.
 app.post('/api/rooms/:id/relay/handshake', rateLimitMiddleware('general'), validateRoomSecret, (req, res) => {
     if (!RELAY_ENABLE) return res.status(404).json({ error: 'Relay disabled' });
@@ -1308,6 +1326,9 @@ app.post('/api/rooms/:id/relay/handshake', rateLimitMiddleware('general'), valid
         kind: 'lp',
         token,
         slotName,
+        // The secret this slot was claimed with, so the slot outlives a
+        // phone-secret rotation (see requireLpSecret).
+        claimSecret: req.headers['x-room-secret'],
         queue: [],
         queueBytes: 0,
         waiters: [],
@@ -1337,6 +1358,26 @@ function _findLpSlotByToken(r, providedToken) {
     }
     return null;
 }
+
+// LP data requests re-send X-Room-Secret on every call, and a phone-secret
+// rotation happens while the phone's LP session is live. So besides the
+// current role secrets, accept the secret the phone slot was claimed with,
+// but only together with that slot's token: the retired QR secret alone
+// still gets 401. Both compares always run (against dummies when there is
+// no live LP phone slot) to keep the timing flat.
+const DUMMY_LP_SLOT_TOKEN = crypto.randomBytes(RELAY_LP_SLOT_TOKEN_BYTES).toString('hex');
+function phoneSlotClaimMatches(room, secret, token) {
+    const b = room && room.relay && room.relay.b;
+    const live = b && b.kind === 'lp' && !b.closed && typeof b.claimSecret === 'string' ? b : null;
+    const secretOk = secureCompare(secret, live ? live.claimSecret : DUMMY_ROOM_SECRET);
+    const tokenOk = secureCompare(token, live ? live.token : DUMMY_LP_SLOT_TOKEN);
+    return !!live && secretOk && tokenOk;
+}
+const requireLpSecret = roomRoleMiddleware((room, req) => {
+    const secret = req.headers['x-room-secret'];
+    return roomRoleForSecret(room, secret)
+        || (phoneSlotClaimMatches(room, secret, req.headers['x-slot-token']) ? 'phone' : null);
+}, ['host', 'phone']);
 
 // Run fn once when the response is sent or the connection drops.
 function onResponseDone(res, fn) {
@@ -1430,7 +1471,7 @@ app.post(
     '/api/rooms/:id/relay/up',
     rateLimitMiddleware('relayData'),
     relayInFlightLimit,
-    validateRoomSecret,
+    requireLpSecret,
     relayBodyGuard,
     express.raw({ type: '*/*', limit: RELAY_LP_FRAME_BODY_LIMIT }),
     relayBodyRead,
@@ -1477,7 +1518,7 @@ app.post(
 );
 
 // Long-poll for incoming frames.
-app.get('/api/rooms/:id/relay/down', rateLimitMiddleware('relayData'), relayInFlightLimit, validateRoomSecret, (req, res) => {
+app.get('/api/rooms/:id/relay/down', rateLimitMiddleware('relayData'), relayInFlightLimit, requireLpSecret, (req, res) => {
     if (!RELAY_ENABLE) return res.status(404).json({ error: 'Relay disabled' });
     const room = req.room;
     const r = room.relay;
@@ -1543,7 +1584,7 @@ app.get('/api/rooms/:id/relay/down', rateLimitMiddleware('relayData'), relayInFl
 
 // Explicit close signal. Idempotent; safe to call from a beforeunload
 // handler on either peer.
-app.post('/api/rooms/:id/relay/close', rateLimitMiddleware('general'), validateRoomSecret, (req, res) => {
+app.post('/api/rooms/:id/relay/close', rateLimitMiddleware('general'), requireLpSecret, (req, res) => {
     if (!RELAY_ENABLE) return res.status(404).json({ error: 'Relay disabled' });
     const r = req.room.relay;
     if (!r) return res.status(204).send();
