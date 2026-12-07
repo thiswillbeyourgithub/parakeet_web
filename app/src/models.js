@@ -5,7 +5,7 @@
  * rather than scattered hardcoded constants.
  */
 
-import { ULTIMED_MODEL_REPO } from './defaultRepos.js';
+import { ULTIMED_MODEL_REPO, ULTIMED_V1_REPO } from './defaultRepos.js';
 
 /**
  * Language display names for supported languages.
@@ -42,6 +42,31 @@ export const LANGUAGE_NAMES = {
  */
 
 /**
+ * Fields every Parakeet TDT 0.6B v3 build shares (the base, moondream's
+ * post-train and the UltiMed fine-tunes all keep the v3 architecture,
+ * tokenizer and repo layout), so each entry below only states what differs.
+ */
+const PARAKEET_V3 = Object.freeze({
+  languages: ['en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'ja', 'ko', 'zh'],
+  defaultLanguage: 'en',
+  vocabSize: 4097,  // Larger vocabulary for multilingual support
+  featuresSize: 128,
+  preprocessor: 'nemo128',
+  subsampling: 8,
+  predHidden: 640,
+  predLayers: 2,
+  revision: 'main',
+});
+
+// Same v3 architecture, fine-tuned on French medical speech: identical
+// vocabulary (8193 lines), 128 mel bins and TDT prediction network, so it
+// rides every code path the base model does. Listed in MODELS rather than left
+// to getModelConfig's null fallback so it gets a display name and the same
+// revision pin; the app offers it through the VITE_MODEL_REPO list. The repo
+// ids are owned by ./defaultRepos.js with the renamed-id map.
+const ULTIMED = Object.freeze({ ...PARAKEET_V3, defaultLanguage: 'fr' });
+
+/**
  * Supported model configurations.
  * Each key is a short model identifier that can be used with fromHub() and
  * getModelConfig() instead of a full HuggingFace repo ID.
@@ -49,53 +74,30 @@ export const LANGUAGE_NAMES = {
  */
 export const MODELS = {
   'parakeet-tdt-0.6b-v3': {
+    ...PARAKEET_V3,
     repoId: 'Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx',
     displayName: 'Parakeet TDT 0.6B v3 (Multilingual)',
-    languages: ['en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'ja', 'ko', 'zh'],
-    defaultLanguage: 'en',
-    vocabSize: 4097,  // Larger vocabulary for multilingual support
-    featuresSize: 128,
-    preprocessor: 'nemo128',
-    subsampling: 8,
-    predHidden: 640,
-    predLayers: 2,
-    revision: 'main',
   },
   // moondream's post-trained v3 (moondream/parakeet-ultra): same architecture,
   // tokenizer and repo layout as the base entry above, better on every
   // benchmark moondream reports, so it is the default (DEFAULT_MODEL below) and
   // the base entry is kept only so an explicit key or repo id still resolves.
   'parakeet-tdt-0.6b-v3-ultra': {
+    ...PARAKEET_V3,
     repoId: 'Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx',
     displayName: 'Parakeet TDT 0.6B v3 Ultra (Multilingual)',
-    languages: ['en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'ja', 'ko', 'zh'],
-    defaultLanguage: 'en',
-    vocabSize: 4097,
-    featuresSize: 128,
-    preprocessor: 'nemo128',
-    subsampling: 8,
-    predHidden: 640,
-    predLayers: 2,
-    revision: 'main',
   },
-  // Same v3 architecture, fine-tuned on French medical speech: identical
-  // vocabulary (8193 lines), 128 mel bins and TDT prediction network, so it
-  // rides every code path the base model does. Listed here rather than left to
-  // getModelConfig's null fallback so it gets a display name and the same
-  // revision pin; the app offers it through the VITE_MODEL_REPO list. The
-  // repo id is UltiMed v1, owned by ./defaultRepos.js with the renamed-id map.
+  // UltiMed v2.1, the medical default since 2026-12-07.
   'parakeet-tdt-0.6b-v3-ultra-ultimed': {
+    ...ULTIMED,
     repoId: ULTIMED_MODEL_REPO,
+    displayName: 'Parakeet TDT 0.6B v3 ultra UltiMed v2.1 (French medical)',
+  },
+  // UltiMed v1, the previous default, kept as an alternative.
+  'parakeet-tdt-0.6b-v3-ultra-ultimed-v1': {
+    ...ULTIMED,
+    repoId: ULTIMED_V1_REPO,
     displayName: 'Parakeet TDT 0.6B v3 ultra UltiMed v1 (French medical)',
-    languages: ['en', 'fr', 'de', 'es', 'it', 'pt', 'nl', 'pl', 'ru', 'uk', 'ja', 'ko', 'zh'],
-    defaultLanguage: 'fr',
-    vocabSize: 4097,
-    featuresSize: 128,
-    preprocessor: 'nemo128',
-    subsampling: 8,
-    predHidden: 640,
-    predLayers: 2,
-    revision: 'main',
   },
 };
 

@@ -448,8 +448,8 @@ const coerceBackend = (b) => (WEBGPU_DISABLED && String(b).startsWith('webgpu') 
 const BENCHMARK_UPLOAD_PATH = '/api/signal/benchmark-report';
 
 // A ?model=<query> query param lets a shareable link pin which model repo the
-// page loads, e.g. ?model=ultra-ultimed for Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx
-// (an old link naming a pre-v2 UltiMed repo id resolves to v1 too).
+// page loads, e.g. ?model=ultra-ultimed-v2.1 for Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx
+// (an old link naming a pre-v2 or the v2 UltiMed repo id resolves to v2.1 too).
 // Read once at module load (the query string doesn't change within a session).
 //
 // UNLIKE ?phrase_boost above, this one DOES override a returning visitor's
@@ -1499,8 +1499,9 @@ export default function App() {
         // VITE_MODEL_REPO is discarded rather than loaded. A pick saved under
         // a repo's pre-rename id is read as its current id.
         const savedRepo = migrateRepoId(savedModelRepo);
-        // An experimental repo is never restored (it is never saved either,
-        // but an older build did save UltiMed v2 when it was the default).
+        // An experimental repo (id ending in -experimental-onnx) is never
+        // restored: it is never saved either, but an older build may have
+        // saved one before it counted as experimental.
         if (!URL_MODEL_REPO && savedRepo && modelRepos.includes(savedRepo) && !isExperimentalRepo(savedRepo)) {
           setRepoId(savedRepo);
         }
@@ -2054,8 +2055,9 @@ export default function App() {
   // Not usePersistedSetting: a repo that came from ?model= must NOT be written
   // back, or following a link once would silently redefine the visitor's
   // default for every later visit.
-  // An experimental repo (UltiMed v2.1) is not written either, so the default
-  // stays the default: the stored pick is left as it was.
+  // An experimental repo (id ending in -experimental-onnx, e.g. the
+  // redux-UltiMed hybrids) is not written either, so the default stays the
+  // default: the stored pick is left as it was.
   useEffect(() => {
     if (!settingsLoaded || modelRepoFromUrlRef.current || isExperimentalRepo(repoId)) return;
     saveSetting('modelRepo', repoId);

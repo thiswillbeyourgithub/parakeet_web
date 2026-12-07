@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test';
 import { seedSettings, readSetting } from './seed.mjs';
 
 const BASE = 'Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx';
-const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
+const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
 
 /** Boot the app with a two-repo instance config. */
 async function configureTwoRepos(page) {
@@ -54,7 +54,7 @@ test('the picker offers every configured repo and defaults to the first', async 
   await expect(options.nth(0)).toHaveAttribute('value', BASE);
   await expect(options.nth(1)).toHaveAttribute('value', ULTIMED);
   await expect(options.nth(0)).toHaveText('optimized');
-  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v1');
+  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v2.1');
   await expect(options.nth(1)).toHaveAttribute('title', ULTIMED);
 
   // A visitor who has never chosen gets the first entry.
@@ -184,27 +184,31 @@ test('a saved repo the operator has removed is discarded', async ({ page }) => {
 });
 
 test('an experimental repo is tagged, listed last, warns, and is not remembered', async ({ page }) => {
-  // UltiMed v2.1 is experimental (as v2 was, owner decision 2026-11-23):
-  // picking it must warn and must not survive a reload, or a visitor stays
-  // stuck on a model that is not the default.
-  const V2_1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
-  await page.addInitScript(([v21, base]) => {
-    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: [v21, base].join(',') };
-  }, [V2_1, BASE]);
+  // A repo whose id ends in -experimental-onnx (the redux-UltiMed hybrids) is
+  // experimental: picking it must warn and must not survive a reload, or a
+  // visitor stays stuck on a model that is not the default. UltiMed v1, kept
+  // as an alternative since v2.1 became the UltiMed model, is NOT tagged.
+  const REDUX_UM = 'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx';
+  const V1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
+  await page.addInitScript(([redux, base, v1]) => {
+    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: [redux, base, v1].join(',') };
+  }, [REDUX_UM, BASE, V1]);
   await page.goto('/');
   const picker = await openEngineSettings(page);
   const options = picker.locator('option');
-  await expect(options.nth(1)).toHaveAttribute('value', V2_1);
-  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v2.1 (experimental)');
+  await expect(options.nth(1)).toHaveAttribute('value', V1);
+  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v1');
+  await expect(options.nth(2)).toHaveAttribute('value', REDUX_UM);
+  await expect(options.nth(2)).toHaveText('redux-UltiMed-v2-experimental (experimental)');
   await expect(picker).toHaveValue(BASE);
 
   const dialogs = [];
   page.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
-  await picker.selectOption(V2_1);
+  await picker.selectOption(REDUX_UM);
   await expect.poll(() => dialogs.length).toBe(1);
   expect(dialogs[0]).toContain('experimental');
   await page.waitForTimeout(1500);
-  expect(await readSetting(page, 'modelRepo')).not.toBe(V2_1);
+  expect(await readSetting(page, 'modelRepo')).not.toBe(REDUX_UM);
 
   await page.reload();
   await expect(await openEngineSettings(page)).toHaveValue(BASE);

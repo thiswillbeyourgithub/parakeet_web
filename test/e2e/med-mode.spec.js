@@ -20,20 +20,24 @@ import { routeSyntheticLocalMirror } from './routes.mjs';
 import { readSetting, seedSettings } from './seed.mjs';
 
 const BASE = 'Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx';
-const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
+const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
+// Offered too, as on an instance keeping v1 as an alternative: the preset's
+// query must still pick v2.1 rather than going ambiguous.
+const ULTIMED_V1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
 
 // The list the preset selects, served from test/e2e/fixtures/boost-phrases/.
 const MED_LIST = 'french_medical.txt';
 
 /**
- * Boot the app as a two-repo instance, which is what makes the preset's
- * "ultimed" model query resolvable. VITE_MODEL_SOURCE=local keeps the spec off
+ * Boot the app as an instance offering the base model and both UltiMed
+ * versions, which is what makes the preset's "ultra-ultimed-v2.1" model query
+ * resolvable (and checks it stays unambiguous next to v1). VITE_MODEL_SOURCE=local keeps the spec off
  * HuggingFace entirely, so an accidental network probe cannot add flake.
  */
-async function configureTwoRepos(page) {
-  await page.addInitScript(([base, ultimed]) => {
-    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: `${base},${ultimed}` };
-  }, [BASE, ULTIMED]);
+async function configureRepos(page) {
+  await page.addInitScript(([base, ultimed, v1]) => {
+    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: `${base},${ultimed},${v1}` };
+  }, [BASE, ULTIMED, ULTIMED_V1]);
 }
 
 const openSidebar = async (page) => {
@@ -76,7 +80,7 @@ async function expectMedModeApplied(page) {
   await expect(page.locator('.settings-group-toggle', { hasText: 'Général' }))
     .toBeVisible({ timeout: 15 * 1000 });
 
-  // The medical model, resolved from the "ultimed" query against the offered
+  // The medical model, resolved from the "ultra-ultimed-v2.1" query against the offered
   // repos. The picker lives in the (default-collapsed) engine group.
   await expandSection(page, ENGINE_SECTION);
   await expect(modelPicker(page)).toHaveValue(ULTIMED, { timeout: 15 * 1000 });
@@ -119,7 +123,7 @@ async function expectMedModeApplied(page) {
 }
 
 test('?mode=med configures the whole medical dictation station', async ({ page }) => {
-  await configureTwoRepos(page);
+  await configureRepos(page);
   await page.goto('/?mode=med');
   await openSidebar(page);
   await expectMedModeApplied(page);
@@ -128,7 +132,7 @@ test('?mode=med configures the whole medical dictation station', async ({ page }
 test('the doctor-facing aliases all reach the same preset', async ({ page }) => {
   // The param exists for links people type from memory, so an accented,
   // capitalised spelling has to work as well as the canonical one.
-  await configureTwoRepos(page);
+  await configureRepos(page);
   await page.goto('/?mode=M%C3%A9decin');
   await openSidebar(page);
   await expandSection(page, ENGINE_SECTION);
@@ -139,7 +143,7 @@ test('the doctor-facing aliases all reach the same preset', async ({ page }) => 
 test('an unknown ?mode= leaves the visitor\'s settings alone', async ({ page }) => {
   // "No opinion" must mean no opinion: an unrelated mode param arriving on a
   // shared link must not silently reconfigure the machine.
-  await configureTwoRepos(page);
+  await configureRepos(page);
   await page.goto('/?mode=kiosk');
   await openSidebar(page);
   await expect(page.locator('.settings-group-toggle', { hasText: 'General' }))
@@ -157,7 +161,7 @@ test('the preset is sticky: it survives a reload without the param', async ({ pa
   // Unlike ?model=, this one persists on purpose (a "medical mode" link is a
   // setup instruction, not a one-visit override). Reload on a bare URL and the
   // station must still be configured.
-  await configureTwoRepos(page);
+  await configureRepos(page);
   await page.goto('/?mode=med');
   await openSidebar(page);
   await expectMedModeApplied(page);
@@ -176,7 +180,7 @@ test('a hand-picked fp32 does not survive a ?mode=med link', async ({ page }) =>
   // value looks correctly applied, and neither the UI nor the transcript says
   // so. Both backends are seeded, since the preset writes the pair and the probe
   // may move the station between them afterwards.
-  await configureTwoRepos(page);
+  await configureRepos(page);
   await page.goto('/');
   await seedSettings(page, { webgpuEncoderQuant: 'fp32', wasmEncoderQuant: 'fp32' });
   await page.reload();
@@ -192,7 +196,7 @@ test('a hand-picked fp32 does not survive a ?mode=med link', async ({ page }) =>
 });
 
 test('the sidebar button applies the same preset with no link involved', async ({ page }) => {
-  await configureTwoRepos(page);
+  await configureRepos(page);
   await page.goto('/');
   await openSidebar(page);
   // It sits above the collapsible groups, so it is reachable without expanding
@@ -217,7 +221,7 @@ test('?mode=med measures the machine even when a backend was once picked by hand
   // hand. Since backendUserPicked persists, it was sticky forever after: any
   // machine anyone had ever touched the radios on silently lost the mode's
   // headline promise.
-  await configureTwoRepos(page);
+  await configureRepos(page);
   // A machine that HAS a GPU the app would actually use, so the probe is a
   // decision worth making. With shader-f16 the GPU default is fp16 (without it,
   // int8 on the GPU, see gpuDefaultEncoderQuant); either way the real repos
@@ -263,7 +267,7 @@ test('a GPU the app would never use unasked is not measured at all', async ({ pa
   // would spend two timed runs to prove a card is faster and then not use it,
   // which is worse than not measuring: it is the kind of result that later
   // reads as a bug ("it said my GPU won").
-  await configureTwoRepos(page);
+  await configureRepos(page);
   // Both repos answer with the same listing: fp32 shards and w4a8, no int8
   // encoder. The preset only touches settings, so no weights are needed.
   await routeSyntheticLocalMirror(page, [

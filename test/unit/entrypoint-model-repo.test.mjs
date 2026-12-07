@@ -51,7 +51,8 @@ function accepts(value) {
 }
 
 const BASE = 'Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx';
-const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
+const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
+const ULTIMED_V1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
 
 describe('entrypoint _validate_model_repo', () => {
   test('accepts empty (the bundle falls back to its default repo)', () => {
@@ -65,6 +66,7 @@ describe('entrypoint _validate_model_repo', () => {
 
   test('accepts a comma-separated list', () => {
     assert.equal(accepts(`${BASE},${ULTIMED}`), true);
+    assert.equal(accepts(`${BASE},${ULTIMED},${ULTIMED_V1}`), true);
   });
 
   test('rejects a bad entry anywhere in the list, not just the first', () => {

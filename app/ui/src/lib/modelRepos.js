@@ -32,7 +32,7 @@ const REPO_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
  * because a malformed entry would otherwise become a picker option that fails
  * at download time with a confusing 404. A renamed id is replaced by its
  * current id (migrateRepoId) before deduplication, so an operator env that
- * still lists a pre-v2 UltiMed id offers UltiMed v1. Experimental repos
+ * still lists a pre-v2 UltiMed id offers UltiMed v2.1. Experimental repos
  * (isExperimentalRepo) are moved to the end, keeping the operator's order
  * otherwise, so the picker never leads with one.
  *
@@ -91,7 +91,9 @@ export function repoPickerLabel(repoId, experimentalTag) {
  *
  * The point of the param is shareable links, so it must tolerate what someone
  * would actually type: `?model=ultimed` rather than the full
- * `Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx`. A renamed repo id
+ * `Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx` (when only one
+ * UltiMed repo is offered; with v1 and v2.1 both listed it is ambiguous and
+ * `?model=ultra-ultimed-v2.1` is needed). A renamed repo id
  * (an old shared link) is first replaced by its current id. Matching runs in decreasing
  * order of confidence and stops at the first tier that yields exactly one
  * candidate:
