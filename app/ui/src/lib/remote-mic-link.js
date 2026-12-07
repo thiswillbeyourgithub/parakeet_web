@@ -67,3 +67,39 @@ export function parseRemoteMicLink(text, currentOrigin) {
 
     return parseRemoteMicHash(url.hash);
 }
+
+/**
+ * The phone URL the desktop's QR encodes, the inverse of parseRemoteMicLink.
+ * Example: buildRemoteMicUrl('https://x.example', { roomId: 'AB12CD', secret: 's', qrSecret: K })
+ *   -> 'https://x.example/remote-mic.html#AB12CD:s:' + K
+ *
+ * @param {string} origin
+ * @param {{ roomId: string, secret: string, qrSecret: string }} room
+ * @returns {string}
+ */
+export function buildRemoteMicUrl(origin, { roomId, secret, qrSecret }) {
+    return `${origin}/remote-mic.html#${roomId}:${secret}:${qrSecret}`;
+}
+
+// Server-minted room secrets are 16 random bytes in base64url (22 chars);
+// leave headroom but refuse anything that could not come from the server.
+const ROOM_SECRET_RE = /^[A-Za-z0-9_-]{16,128}$/;
+
+/**
+ * Apply a decrypted {type:'room-credentials', secret, qrSecret} control
+ * message from the desktop: after each binding the desktop retires the QR's
+ * room secret and K and hands the bound phone their replacements, which the
+ * phone keeps in memory only (never in the URL) for auto-reconnect.
+ * Returns the updated room info (same roomId), or null if there is no room
+ * yet or the message is malformed (the phone then keeps what it had).
+ *
+ * @param {{ roomId: string, secret: string, qrSecret: string } | null} roomInfo
+ * @param {{ secret?: unknown, qrSecret?: unknown }} msg
+ * @returns {{ roomId: string, secret: string, qrSecret: string } | null}
+ */
+export function applyRoomCredentials(roomInfo, msg) {
+    if (!roomInfo?.roomId) return null;
+    if (typeof msg?.secret !== 'string' || !ROOM_SECRET_RE.test(msg.secret)) return null;
+    if (!isQrSecret(msg.qrSecret)) return null;
+    return { roomId: roomInfo.roomId, secret: msg.secret, qrSecret: msg.qrSecret };
+}

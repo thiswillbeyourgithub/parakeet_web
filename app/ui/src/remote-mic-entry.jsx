@@ -32,7 +32,7 @@ import { acquireKeepalive, releaseKeepalive } from './lib/keepalive.js';
 import { verifiedAddModule } from './lib/asset-integrity.js';
 import { createLevelMonitor, pickRemoteMicCaptureRate, AUDIO_FILE_ACCEPT } from './lib/audio.js';
 import { formatTime } from './lib/format.js';
-import { parseRemoteMicLink, parseRemoteMicHash } from './lib/remote-mic-link.js';
+import { parseRemoteMicLink, parseRemoteMicHash, applyRoomCredentials } from './lib/remote-mic-link.js';
 import { createVad } from './lib/vad.js';
 import { createSerialQueue } from './lib/writeQueue.js';
 
@@ -625,9 +625,12 @@ function RemoteMicSender() {
 
     // Handle an UNEXPECTED transport loss (rtc.onDisconnected, or a join error
     // while reconnecting). Tears down the dead session but keeps roomInfoRef,
-    // then re-joins the same room with exponential backoff. The desktop keeps
-    // the same QR on screen and re-arms the room, so a successful re-join just
-    // runs the handshake again. Gives up after RECONNECT_MAX_ATTEMPTS, landing
+    // then re-joins the same room with exponential backoff. The desktop
+    // re-arms the room with the credentials it last sent us over the
+    // encrypted channel ({type:'room-credentials'}), so a successful re-join
+    // just runs the handshake again. If that message never arrived, the old
+    // secret was already retired and the re-joins get 401 until the user
+    // scans the desktop's refreshed QR. Gives up after RECONNECT_MAX_ATTEMPTS, landing
     // on STOPPED where the user can scan a fresh QR. Uses startRef to avoid a
     // circular dependency with start().
     const handleConnectionLost = useCallback(() => {
@@ -969,6 +972,15 @@ function RemoteMicSender() {
                             }
                         }
                     }
+                } else if (msg.type === 'room-credentials') {
+                    // The desktop retired the QR's room secret and K (they
+                    // may linger in this browser's History) and sent their
+                    // replacements. Memory only: never written to the URL.
+                    // The live transport keeps working as is; these are for
+                    // auto-reconnect and re-arms.
+                    const next = applyRoomCredentials(roomInfoRef.current, msg);
+                    if (next) roomInfoRef.current = next;
+                    else console.warn('[RemoteMic] Ignoring malformed room-credentials');
                 } else {
                     console.warn(`[RemoteMic] Unknown control ${msg.type}`);
                 }

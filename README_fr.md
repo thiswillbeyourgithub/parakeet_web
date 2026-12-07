@@ -290,7 +290,7 @@ Cette garantie a une limite à connaître : le serveur qui relaie l'audio sert a
 1. Cliquez sur le bouton **Micro téléphone** dans l'application
 2. Un QR code apparaît, scannez-le avec votre téléphone
 3. Accordez l'autorisation du microphone sur le téléphone
-4. Les deux appareils s'appairent seuls, sans code à comparer. Le QR code contient un secret à usage unique dans son fragment `#`, que les navigateurs n'envoient jamais à aucun serveur, et les deux appareils le mêlent aux clés de chiffrement. Un serveur de signalisation qui tenterait d'échanger les clés de chiffrement (une interception MITM du canal supposé chiffré de bout en bout) ne peut pas connaître ce secret : ses clés ne correspondent pas, le premier message chiffré échoue au déchiffrement, et l'appairage s'interrompt avec une erreur au lieu de se connecter. C'est pourquoi le QR code ne doit être montré qu'au téléphone que vous appairez : quiconque le voit détient le secret. À noter : quand l'appli appareil photo du téléphone ouvre le QR, le navigateur enregistre le lien complet, secret compris, dans son historique (et sa synchronisation) avant que la page ne puisse agir ; la page ne fait que l'effacer de la barre d'adresse. Quelqu'un qui lirait cet historique tant que la salle est encore active (jusqu'à 60 minutes) pourrait se connecter à la place du téléphone et envoyer de l'audio à votre ordinateur, sans pour autant déchiffrer votre propre session. Détails dans le modèle de menace du micro distant dans [ARCHITECTURE.md](ARCHITECTURE.md#remote-mic-threat-model).
+4. Les deux appareils s'appairent seuls, sans code à comparer. Le QR code contient un secret à usage unique dans son fragment `#`, que les navigateurs n'envoient jamais à aucun serveur, et les deux appareils le mêlent aux clés de chiffrement. Un serveur de signalisation qui tenterait d'échanger les clés de chiffrement (une interception MITM du canal supposé chiffré de bout en bout) ne peut pas connaître ce secret : ses clés ne correspondent pas, le premier message chiffré échoue au déchiffrement, et l'appairage s'interrompt avec une erreur au lieu de se connecter. C'est pourquoi le QR code ne doit être montré qu'au téléphone que vous appairez : quiconque le voit détient le secret. À noter : quand l'appli appareil photo du téléphone ouvre le QR, le navigateur enregistre le lien complet, secret compris, dans son historique (et sa synchronisation) avant que la page ne puisse agir ; la page ne fait que l'effacer de la barre d'adresse. Pour rendre ce lien enregistré inutile, l'ordinateur retire les secrets du QR dès que votre téléphone est appairé : il envoie au téléphone de nouveaux secrets par le canal chiffré (gardés en mémoire uniquement) et le serveur cesse d'accepter les anciens. Reste la fenêtre avant le premier appairage : quelqu'un qui lirait l'historique pendant ces quelques secondes pourrait s'appairer à la place du téléphone et envoyer de l'audio à votre ordinateur (vous verriez un téléphone connecté), sans jamais déchiffrer votre propre session. Détails dans le modèle de menace du micro distant dans [ARCHITECTURE.md](ARCHITECTURE.md#remote-mic-threat-model).
 5. Parlez, et l'audio chiffré est diffusé vers l'ordinateur en temps réel
 6. Cliquez sur **Stop** sur l'un ou l'autre appareil, et l'audio est transcrit normalement
 
@@ -316,21 +316,25 @@ avec l'aide de Claude Code.
 #### Se reconnecter après une coupure
 
 Les connexions du téléphone se coupent (l'écran se verrouille, vous changez
-d'application, le Wi-Fi vacille). Dans ce cas, l'ordinateur **garde le même QR
-code à l'écran et attend** le retour du téléphone, au lieu de vous obliger à
-tout recommencer. Deux niveaux de récupération couvrent ce scénario :
+d'application, le Wi-Fi vacille). Dans ce cas, l'ordinateur **garde la même
+salle ouverte et attend** le retour du téléphone, au lieu de vous obliger à tout
+recommencer. Le QR code affiché est alors un QR renouvelé : les codes d'un
+appairage déjà effectué ne fonctionnent plus (voir la note sur l'historique
+ci-dessus). Deux niveaux de récupération couvrent ce scénario :
 
-- **Reconnexion automatique.** Le téléphone mémorise l'appairage et rejoint
+- **Reconnexion automatique.** Le téléphone mémorise l'appairage (avec les
+  secrets renouvelés que l'ordinateur lui a envoyés) et rejoint
   silencieusement la même salle avec un court délai exponentiel. Une coupure
   brève se rétablit généralement toute seule, sans aucune action.
 - **Re-scan par la caméra, dans la page.** Si la reconnexion automatique
   n'aboutit pas (trop d'échecs, ou la page du téléphone a été rechargée et a
   perdu le lien), touchez **📷 Scanner le QR code** sur le téléphone. La caméra
-  arrière s'ouvre directement dans la page et vous scannez le QR toujours
+  arrière s'ouvre directement dans la page et vous scannez le QR désormais
   affiché sur l'ordinateur pour vous ré-appairer, sans avoir à quitter la page ni
-  ouvrir une application de scan séparée. (Un ré-appairage relance toujours la
-  vérification du code court, la garantie de bout en bout reste donc
-  inchangée.)
+  ouvrir une application de scan séparée. C'est aussi la solution si le
+  téléphone s'est coupé juste après l'appairage, avant d'avoir reçu les secrets
+  renouvelés. (Un ré-appairage relance toujours l'échange de clés et la
+  confirmation de clé, la garantie de bout en bout reste donc inchangée.)
 
 Si vous préférez un appairage entièrement neuf, cliquez sur **Générer un
 nouveau QR** sur l'ordinateur. Les salles vivent environ 10 minutes, après quoi

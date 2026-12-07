@@ -26,7 +26,9 @@
  * 4: QR secret K in the key derivation, key-confirm instead of the code check.
  * 5: K grown from 16 to 32 bytes (post-quantum margin, see QR_SECRET_BYTES).
  * 6: hybrid ECDH P-384 + ML-KEM-1024 key exchange, suite id and a transcript
- *    hash of both key shares bound into the HKDF.
+ *    hash of both key shares bound into the HKDF; after binding the desktop
+ *    sends {type:'room-credentials', secret, qrSecret} (encrypted only) so the
+ *    QR's credentials are retired (ARCHITECTURE.md, remote-mic threat model).
  */
 export const REMOTE_MIC_PROTOCOL = 6;
 
@@ -79,6 +81,9 @@ const ENCRYPTED_ONLY_TYPES = new Set([
     'key-confirm',
     // desktop to phone
     'stop-recording', 'stop', 'pause', 'resume', 'audio-settings',
+    // the rotated room secret and K: a plaintext copy would let the relay
+    // point the phone's reconnects at credentials of its choosing
+    'room-credentials',
     // phone to desktop
     'audio-config', 'audio-end', 'paused', 'resumed',
 ]);

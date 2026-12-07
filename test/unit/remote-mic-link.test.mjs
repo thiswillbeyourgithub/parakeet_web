@@ -6,7 +6,9 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseRemoteMicLink, parseRemoteMicHash } from '../../app/ui/src/lib/remote-mic-link.js';
+import {
+  parseRemoteMicLink, parseRemoteMicHash, buildRemoteMicUrl, applyRoomCredentials,
+} from '../../app/ui/src/lib/remote-mic-link.js';
 
 const ORIGIN = 'https://parakeet.example.org';
 // A 32-byte QR secret K (43 base64url chars), the size since protocol 5.
@@ -107,5 +109,51 @@ describe('parseRemoteMicHash: QR secret K', () => {
   test('the leading # is optional', () => {
     assert.deepEqual(parseRemoteMicHash(`R:S:${K}`), { roomId: 'R', secret: 'S', qrSecret: K });
     assert.equal(parseRemoteMicHash(null), null);
+  });
+});
+
+describe('buildRemoteMicUrl', () => {
+  test('is the inverse of parseRemoteMicLink', () => {
+    const room = { roomId: 'AB12CD', secret: 'Q2xhdWRlLWNvZGUtdGVzdA', qrSecret: K };
+    const url = buildRemoteMicUrl(ORIGIN, room);
+    assert.equal(url, `${ORIGIN}/remote-mic.html#AB12CD:Q2xhdWRlLWNvZGUtdGVzdA:${K}`);
+    assert.deepEqual(parseRemoteMicLink(url, ORIGIN), room);
+  });
+});
+
+describe('applyRoomCredentials (rotated credentials after binding)', () => {
+  const room = { roomId: 'AB12CD', secret: 'b2xkLXFyLXNlY3JldC0xMjM', qrSecret: K };
+  const K2 = 'A'.repeat(42) + 'w';
+  const NEW_SECRET = 'bmV3LXNlY3JldC0xMjM0NTY';
+
+  test('replaces secret and K, keeps the room id', () => {
+    assert.deepEqual(
+      applyRoomCredentials(room, { type: 'room-credentials', secret: NEW_SECRET, qrSecret: K2 }),
+      { roomId: 'AB12CD', secret: NEW_SECRET, qrSecret: K2 },
+    );
+  });
+
+  test('a message cannot move the phone to another room', () => {
+    const next = applyRoomCredentials(room, { secret: NEW_SECRET, qrSecret: K2, roomId: 'EVIL00' });
+    assert.equal(next.roomId, 'AB12CD');
+  });
+
+  test('rejects malformed credentials', () => {
+    for (const msg of [
+      { secret: NEW_SECRET },                         // no K
+      { secret: NEW_SECRET, qrSecret: K.slice(0, 22) }, // old 16-byte K
+      { qrSecret: K2 },                               // no secret
+      { secret: 'short', qrSecret: K2 },
+      { secret: 'a:b'.repeat(8), qrSecret: K2 },      // outside base64url
+      { secret: 'x'.repeat(129), qrSecret: K2 },
+      { secret: 42, qrSecret: K2 },
+      null,
+    ]) {
+      assert.equal(applyRoomCredentials(room, msg), null, JSON.stringify(msg));
+    }
+  });
+
+  test('ignored before the phone has a room', () => {
+    assert.equal(applyRoomCredentials(null, { secret: NEW_SECRET, qrSecret: K2 }), null);
   });
 });

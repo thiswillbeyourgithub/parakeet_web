@@ -479,13 +479,33 @@ export class RemoteMicRTC {
      * re-armed room.
      */
     async rearmRoom() {
-        const response = await this._fetch(`/rooms/${this.roomId}/rearm`, {
+        await this._postRoomAction('rearm', 're-arm room');
+        console.log(`[RemoteMicRTC] Re-armed room ${this.roomId} for reconnection`);
+    }
+
+    /**
+     * Retire the phone's room secret (the one in the QR) and get the
+     * server-minted replacement (computer/receiver side, host credential).
+     * The phone's live LP relay slot keeps working; only new joins need
+     * the new secret.
+     * @returns {Promise<string>} the new phone secret
+     */
+    async rotatePhoneSecret() {
+        const response = await this._postRoomAction('phone-secret', 'rotate the phone secret');
+        const { secret } = await response.json();
+        console.log(`[RemoteMicRTC] Rotated the phone secret of room ${this.roomId}`);
+        return secret;
+    }
+
+    /** POST an empty body to /rooms/:id/<action> with our credential; throws unless 2xx. */
+    async _postRoomAction(action, what) {
+        const response = await this._fetch(`/rooms/${this.roomId}/${action}`, {
             method: 'POST',
             headers: this._getAuthHeaders({ 'Content-Type': 'application/json' }),
             body: '{}',
         });
-        if (!response.ok) throw new Error(`Failed to re-arm room (HTTP ${response.status})`);
-        console.log(`[RemoteMicRTC] Re-armed room ${this.roomId} for reconnection`);
+        if (!response.ok) throw new Error(`Failed to ${what} (HTTP ${response.status})`);
+        return response;
     }
 
     /**

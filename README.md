@@ -290,7 +290,7 @@ That guarantee has one limit worth knowing: the same server that relays the audi
 1. Click the **Phone Mic** button in the app
 2. A QR code appears, scan it with your phone
 3. Grant microphone permission on the phone
-4. The two devices pair on their own, with no code to compare. The QR code carries a one-time secret in its `#` fragment, which browsers never send to any server, and both devices mix it into the encryption keys. A signaling server that tried to swap the encryption keys (a man-in-the-middle on the supposedly end-to-end channel) cannot know that secret, so its keys do not match, the first encrypted message fails to decrypt, and pairing aborts with an error instead of connecting. This is why the QR code must only be shown to the phone you are pairing: anyone who sees it holds the secret. Note that when the phone's camera app opens the QR, the browser saves the full link, secret included, in its history (and history sync) before the page can do anything; the page only clears it from the address bar. Someone who later reads that history while the room is still alive (up to 60 minutes) could join in the phone's place and send audio to your computer, though not decrypt your own session. Details in the remote-mic threat model in [ARCHITECTURE.md](ARCHITECTURE.md#remote-mic-threat-model).
+4. The two devices pair on their own, with no code to compare. The QR code carries a one-time secret in its `#` fragment, which browsers never send to any server, and both devices mix it into the encryption keys. A signaling server that tried to swap the encryption keys (a man-in-the-middle on the supposedly end-to-end channel) cannot know that secret, so its keys do not match, the first encrypted message fails to decrypt, and pairing aborts with an error instead of connecting. This is why the QR code must only be shown to the phone you are pairing: anyone who sees it holds the secret. Note that when the phone's camera app opens the QR, the browser saves the full link, secret included, in its history (and history sync) before the page can do anything; the page only clears it from the address bar. To make that saved link worthless, the computer retires the QR's secrets as soon as your phone has paired: it sends the phone fresh ones over the encrypted channel (kept in memory only) and the server stops accepting the old ones. The remaining window is before the first pairing: someone who read the history in those few seconds could pair in the phone's place and send audio to your computer (you would see a phone connected), though never decrypt your own session. Details in the remote-mic threat model in [ARCHITECTURE.md](ARCHITECTURE.md#remote-mic-threat-model).
 5. Speak, and encrypted audio streams to the computer in real time
 6. Click **Stop** on either device, and the audio is transcribed normally
 
@@ -313,19 +313,23 @@ Built with the help of Claude Code.
 #### Reconnecting after a drop
 
 Phone connections drop (the screen locks, you switch apps, the Wi-Fi flaps).
-When that happens the desktop **keeps the same QR code on screen and waits**
-for the phone to come back, rather than forcing you to start over. Two layers
-of recovery cover it:
+When that happens the desktop **keeps the same room open and waits** for the
+phone to come back, rather than forcing you to start over. The QR code it then
+shows is a refreshed one: the codes of a pairing that already happened stop
+working (see the history note above). Two layers of recovery cover it:
 
-- **Automatic reconnect.** The phone remembers the pairing and silently
-  re-joins the same room with a short exponential backoff. A brief flap usually
+- **Automatic reconnect.** The phone remembers the pairing (with the refreshed
+  secrets the computer sent it) and silently re-joins the same room with a
+  short exponential backoff. A brief flap usually
   recovers on its own with no interaction.
 - **In-page camera re-scan.** If auto-reconnect can't recover (too many
   failures, or the phone page was reloaded and lost the link), tap **📷 Scan QR
   code** on the phone. The rear camera opens right in the page and you scan the
-  QR still shown on the computer to re-pair, with no need to leave the page or open
-  a separate barcode app. (Re-pairing always runs a fresh short-code
-  verification, so the end-to-end guarantee is unchanged.)
+  QR now shown on the computer to re-pair, with no need to leave the page or open
+  a separate barcode app. This is also the way back if the phone dropped right
+  after pairing, before it received the refreshed secrets. (Re-pairing always
+  runs a fresh key exchange and key confirmation, so the end-to-end guarantee is
+  unchanged.)
 
 If you ever want a brand-new pairing instead, click **Generate new QR** on the
 computer. An unused room expires after 10 minutes; a room in use (phone connected) stays alive until 10 minutes after the phone leaves, with a hard cap of 60 minutes, after which you'll need a new QR.

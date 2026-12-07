@@ -46,7 +46,7 @@ describe('key confirmation and plaintext policy', () => {
   });
 
   test('control messages, key-confirm included, must be encrypted', () => {
-    for (const type of ['key-confirm', 'stop-recording', 'audio-settings', 'audio-config', 'audio-end']) {
+    for (const type of ['key-confirm', 'stop-recording', 'audio-settings', 'room-credentials', 'audio-config', 'audio-end']) {
       assert.equal(mustBeEncrypted({ type }), true, type);
     }
   });

@@ -29,6 +29,7 @@ import {
     REMOTE_MIC_PROTOCOL, peerProtocolMatches, mustBeEncrypted
 } from '../lib/remote-mic-handshake.js';
 import { unpackFrame, createFrameVerifier, FRAME_AUDIO, FRAME_CONTROL } from '../lib/remote-mic-frames.js';
+import { buildRemoteMicUrl } from '../lib/remote-mic-link.js';
 import { createFrameChannel } from '../lib/remote-mic-channel.js';
 import { createSendRatchet, createRecvRatchet } from '../lib/remote-mic-rekey.js';
 import { probeOpusSupport, advertisedCodecs, createOpusDecoder } from '../lib/remote-mic-opus.js';
@@ -276,8 +277,9 @@ export function useRemoteMic({
   // ============ Remote Microphone (Phone as Mic) ============
 
   // `existingRoom` ({ roomId, secret, hostSecret, qrSecret }) re-arms a dropped session on the SAME
-  // room instead of minting a new one: the phone disconnected and we want to
-  // keep the same QR on screen and wait for it to come back. A fresh offer
+  // room instead of minting a new one: the phone disconnected and we want it
+  // to come back (auto-reconnect with the rotated credentials it got over
+  // the encrypted channel, or a scan of the refreshed QR). A fresh offer
   // alone is not enough (the server still holds the prior session's answer +
   // ICE), so we adopt the room id/secret on a new RTC and re-arm it first.
   async function startRemoteMic(existingRoom = null) {
@@ -302,8 +304,10 @@ export function useRemoteMic({
       await rtc.init();
       // `secret` is the phone's credential (goes in the QR); `hostSecret`
       // authenticates this desktop and is never displayed.
-      // `qrSecret` (K) only ever travels in the QR fragment, never to the
-      // server; a re-arm keeps it so the QR on screen stays valid.
+      // `qrSecret` (K) travels in the QR fragment and, once rotated, inside
+      // the E2E channel, never to the server. After every binding both
+      // `secret` and K are rotated (rotateRoomCredentials) and a re-arm
+      // reuses the rotated values, so the QR shown after a drop is fresh.
       let roomId, secret, hostSecret, qrSecret;
       if (existingRoom) {
         rtc.adoptRoom(existingRoom.roomId, existingRoom.hostSecret);
@@ -320,11 +324,38 @@ export function useRemoteMic({
       const keyPair = await generateDesktopKeyPair();
       const ourKeyBase64 = await exportDesktopShare(keyPair);
 
+      // Retire the QR's credentials once a phone has bound: Chromium keeps
+      // the deep link `#ROOM:SECRET:K` in History, so anyone reading it
+      // could otherwise take the phone slot later. The server mints the new
+      // room secret (the old one stops working at once), we mint a new K,
+      // and the bound phone gets both inside the encrypted channel and keeps
+      // them in memory for auto-reconnect. Never rejects: if the server call
+      // fails the old credentials simply stay valid. If the phone drops
+      // before the message reaches it, its reconnect gets a 401 and the user
+      // re-scans the refreshed QR.
+      let rotation = Promise.resolve();
+      const rotateRoomCredentials = async () => {
+        try {
+          // The server already retired the old secret once this resolves,
+          // so adopt the new one even if the session dropped meanwhile.
+          secret = await rtc.rotatePhoneSecret();
+          qrSecret = generateQrSecret();
+        } catch (e) {
+          console.warn('[RemoteMic] Could not rotate the room credentials:', e.message);
+          return;
+        }
+        // Gone (dropped, cancelled or regenerated): a re-arm, if any, uses
+        // the new values and redraws the QR itself.
+        if (remoteMicRtcRef.current !== rtc) return;
+        setRemoteMicQrUrl(buildRemoteMicUrl(window.location.origin, { roomId, secret, qrSecret }));
+        await sendRemoteMicControl({ type: 'room-credentials', secret, qrSecret });
+      };
+
       rtc.onDisconnected = () => {
         console.log('[RemoteMic] Disconnected');
-        // Keep the SAME QR up and re-arm the room so the phone can reconnect
-        // (auto-retry, or a fresh camera scan of the same QR) without the user
-        // having to mint a new code. stopRemoteMicTimer/resolve the pending
+        // Re-arm the same room so the phone can reconnect (auto-retry with
+        // the rotated credentials, or a camera scan of the refreshed QR)
+        // without the user having to mint a new room. stopRemoteMicTimer/resolve the pending
         // handshake waits and tear down the dead session first.
         stopRemoteMicTimer();
         resolveRemoteMicConfirm(false);
@@ -343,13 +374,15 @@ export function useRemoteMic({
         setRemoteMicRecording(false);
         setRemoteMicLevel(0);
         setRemoteMicPaused(false);
-        // Re-arm the same room and resume waiting with the same QR. If the
-        // room has since expired (or any re-arm step fails), startRemoteMic's
-        // catch drops to the 'disconnected' state so the user can mint a new
-        // QR. The QR URL is left in place so it stays on screen meanwhile.
+        // Re-arm the same room and resume waiting with the (rotated) QR. If
+        // the room has since expired (or any re-arm step fails),
+        // startRemoteMic's catch drops to the 'disconnected' state so the
+        // user can mint a new QR. The QR URL is left in place so it stays on
+        // screen meanwhile. Wait for a rotation still in flight so the
+        // re-arm uses the credentials the server now accepts.
         setRemoteMicStatus('waiting');
         setRemoteMicModal(true);
-        startRemoteMic({ roomId, secret, hostSecret, qrSecret });
+        rotation.then(() => startRemoteMic({ roomId, secret, hostSecret, qrSecret }));
       };
 
       // Append one buffer of decoded phone audio (any format) to the shared
@@ -621,6 +654,7 @@ export function useRemoteMic({
               setIsRemoteMic(true);
 
               startRemoteMicTimer();
+              rotation = rotateRoomCredentials();
             } else if (msg.type === 'verify-deny') {
               // The phone refused the pairing (protocol mismatch or failed
               // key confirmation). F-87: ignored once the session is bound,
@@ -778,8 +812,7 @@ export function useRemoteMic({
       await rtc.createOfferAndStore();
 
       // Build QR code URL
-      const baseUrl = window.location.origin;
-      const qrUrl = `${baseUrl}/remote-mic.html#${roomId}:${secret}:${qrSecret}`;
+      const qrUrl = buildRemoteMicUrl(window.location.origin, { roomId, secret, qrSecret });
 
       setRemoteMicStatus('waiting');
       setRemoteMicQrUrl(qrUrl);
