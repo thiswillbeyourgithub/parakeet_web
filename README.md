@@ -54,7 +54,7 @@ Browser-based speech-to-text running entirely client-side using NVIDIA's [Parake
 **The reference deployment offers three models**, and you switch between them from the model picker in the sidebar (see [Offering several models](#offering-several-models)):
 
 - [**Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx**](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx) (the default): an ONNX export of [moondream/parakeet-ultra](https://huggingface.co/moondream/parakeet-ultra), a further-trained Parakeet TDT 0.6B v3. On the full 25-language FLEURS validation split (greedy, int8) it scores 11.57 % macro WER against 13.14 % for the plain v3 export ([Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx), which it supersedes and which is no longer offered). `?model=ultra`.
-- [**Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx**](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx): moondream's parakeet-ultra (a post-trained Parakeet TDT 0.6B v3) fine-tuned on French medical speech to transcribe medical topics more accurately. Since everything runs in your browser, medical dictation never leaves your machine. A link can select it directly with `?model=ultra-ultimed-v2.1`. This is UltiMed **v2.1**, the default medical model since 2026-12-07: a retrain on [Olicorne/UltiMed-ASR-FR-v2](https://huggingface.co/datasets/Olicorne/UltiMed-ASR-FR-v2) with v1's recipe, better than v1 on real dictation (real-voice WER 9.5 vs 11.3, English 5.7 vs 7.4, drug names tied). It replaces UltiMed v2, which gave often far worse results on real dictation. The previous model, [Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx), stays available as an alternative (`?model=ultra-ultimed-v1`) on instances that list it. The v2 id `Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx` (renamed on the hub) and the former ids `Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-onnx` and `Olicorne/parakeet-tdt-0.6b-v3-UltiMed-onnx` are read by the app as v2.1, so saved settings, old links and old `VITE_MODEL_REPO` values keep working.
+- [**Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx**](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx): moondream's parakeet-ultra (a post-trained Parakeet TDT 0.6B v3) fine-tuned on French medical speech to transcribe medical topics more accurately. Since everything runs in your browser, medical dictation never leaves your machine. A link can select it directly with `?model=ultra-ultimed-v1`. This is UltiMed **v1**, the default medical model. [Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx) (`?model=ultra-ultimed-v2.1`), released on 2026-12-07, is a supported alternative on instances that list it: a retrain on [Olicorne/UltiMed-ASR-FR-v2](https://huggingface.co/datasets/Olicorne/UltiMed-ASR-FR-v2) with v1's recipe, better than v1 on real dictation (real-voice WER 9.5 vs 11.3, English 5.7 vs 7.4, drug names tied). It replaces UltiMed v2, which gave often far worse results on real dictation. The v2 id `Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx` (renamed on the hub) is read by the app as v2.1, and the former ids `Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-onnx` and `Olicorne/parakeet-tdt-0.6b-v3-UltiMed-onnx` as v1, so saved settings, old links and old `VITE_MODEL_REPO` values keep working.
 - [**Olicorne/parakeet-tdt-0.6b-v3-redux-onnx**](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-redux-onnx): an ONNX export of [moondream/parakeet-redux](https://huggingface.co/moondream/parakeet-redux), whose encoder weights are ternary (each weight is -a, 0 or +a). That makes a 2-bit encoder lossless, so this repo also ships **w2a8**, a 190 MB encoder, about a third of the int8 download, which scores 12.64 % macro WER on the same split, identical to Redux int8 and fp32. `?model=redux`.
 
 All three are listed with the rest of the stack under [Related repositories](#related-repositories).
@@ -467,14 +467,14 @@ gets:
 
 ```bash
 # In docker/.env:
-VITE_MODEL_REPO=Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx,Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx
+VITE_MODEL_REPO=Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx,Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx
 ```
 
 That pair is what `docker/env.example` suggests: the multilingual default
-first, then the French medical fine-tune, UltiMed v2.1 (see the top of this
-README for what each one is). UltiMed v1
-(`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx`) can be appended as an
-alternative. The reference deployment appends
+first, then the French medical fine-tune, UltiMed v1 (see the top of this
+README for what each one is). UltiMed v2.1
+(`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx`) can be appended as an
+alternative, a normal pick remembered like any other. The reference deployment appends
 `Olicorne/parakeet-tdt-0.6b-v3-redux-onnx` to the same list.
 
 No spaces around the commas: a space is not a legal HuggingFace repo-id
@@ -484,8 +484,8 @@ downloads the new weights and drops the old ones from the browser cache, so
 switching back downloads again.
 
 A link can pin one of them with `?model=<query>`, matched loosely against
-the list, so `https://your-host/?model=ultra-ultimed-v2.1` selects
-`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx`. Unlike `?phrase_boost=`, this
+the list, so `https://your-host/?model=ultra-ultimed-v1` selects
+`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx`. Unlike `?phrase_boost=`, this
 one **does** override a returning visitor's saved choice, since a link that
 landed on whatever the recipient last used would not be worth sharing. It
 is deliberately not saved over their choice: their own pick is back on their
@@ -494,12 +494,12 @@ two repos equally well, is ignored rather than guessed (with both UltiMed
 versions listed, `?model=ultimed` matches both, so it is ignored).
 
 The pre-v2 UltiMed ids (`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-onnx` and
-the older `Olicorne/parakeet-tdt-0.6b-v3-UltiMed-onnx`) and the v2 id
-(`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx`) are replaced by the
-v2.1 id wherever they appear: in `VITE_MODEL_REPO` (the entrypoint logs the
-substitution and the relay allowlists v2.1), in a visitor's saved choice, and
-in a `?model=` link. To serve UltiMed v1 on purpose, list
-`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx`.
+the older `Olicorne/parakeet-tdt-0.6b-v3-UltiMed-onnx`) are replaced by the v1
+id, and the v2 id (`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx`) by the
+v2.1 id, wherever they appear: in `VITE_MODEL_REPO` (the entrypoint logs the
+substitution and the relay allowlists the new id), in a visitor's saved choice,
+and in a `?model=` link. To serve UltiMed v2.1 too, list
+`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx`.
 
 A repo whose id ends in `-experimental-onnx` (the redux-UltiMed hybrids) is
 listed last in the picker, marked experimental, warned about when picked, and
@@ -646,8 +646,8 @@ The models this app loads, and the French medical ASR stack behind them, are all
 | Repository | What it is |
 | --- | --- |
 | [Olicorne/UltiMed-ASR-FR-v2](https://huggingface.co/datasets/Olicorne/UltiMed-ASR-FR-v2) | The dataset the fine-tune was trained on: 601,228 clips / 3,348 h of synthesized French medical speech, plus an eval-only [PARROT](https://doi.org/10.1016/j.ejrai.2025.100066) subset. |
-| [Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx) | The French medical fine-tune (UltiMed v2.1), exported to ONNX (fp32 / fp16 / int8 / w4a8): the v2 dataset retrained with v1's recipe, better than v1 on real dictation (real-voice WER 9.5 vs 11.3, English 5.7 vs 7.4, drug names tied). The model medical mode picks since 2026-12-07. |
-| [Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx) | The previous French medical fine-tune (UltiMed v1), exported to ONNX (fp32 / fp16 / int8 / w4a8). Kept as an alternative: same tokenizer and file layout as v2.1, only the weights differ. |
+| [Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx) | The French medical fine-tune (UltiMed v1), exported to ONNX (fp32 / fp16 / int8 / w4a8). The app's default medical model, the one medical mode picks. |
+| [Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx) | UltiMed v2.1 (released 2026-12-07), exported to ONNX (fp32 / fp16 / int8 / w4a8): the v2 dataset retrained with v1's recipe, better than v1 on real dictation (real-voice WER 9.5 vs 11.3, English 5.7 vs 7.4, drug names tied). A supported alternative to v1, not experimental: same tokenizer and file layout, only the weights differ. |
 | [Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx) | [moondream/parakeet-ultra](https://huggingface.co/moondream/parakeet-ultra) exported to ONNX (fp32 / fp16 / int8 / w4a8). |
 | [Olicorne/parakeet-tdt-0.6b-v3-redux-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-redux-onnx) | [moondream/parakeet-redux](https://huggingface.co/moondream/parakeet-redux), a ternary-weight model, exported to ONNX (fp32 / fp16 / int8 / w4a8 / w2a8, the last three packing the ternary weights exactly). |
 | [Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx](https://huggingface.co/Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx) | The plain v3 export the fine-tune builds on: the upstream ONNX re-quantized for int8 accuracy on long audio and graph-optimized for browser speed. Superseded by the ultra export and no longer offered by the app; kept online so existing links keep working. |
