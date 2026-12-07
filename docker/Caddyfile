@@ -6,6 +6,24 @@
 	# Caddy admin API isn't needed for this single-process container.
 	admin off
 	persist_config off
+
+	# TLS notes, inert in the stock setup: this Caddy listens on plain
+	# HTTP :5173 and TLS is terminated by the outer reverse proxy, so it
+	# never obtains a certificate. They matter only if you give this file
+	# a hostname site block so it terminates TLS itself, and they are the
+	# settings to copy into the outer proxy (if it is Caddy) otherwise.
+	#
+	# Certificate key type: uncomment to get ECDSA P-384 certificates
+	# instead of Caddy's P-256 default (CNSA-style 192-bit strength).
+	# Kept a comment rather than an env placeholder because nothing here
+	# issues certificates.
+	# key_type p384
+	#
+	# Key exchange: NEVER set `curves` (in a `servers { protocols ... }`
+	# or `tls { curves ... }` block). Caddy built with Go >= 1.24 offers
+	# the hybrid post-quantum X25519MLKEM768 group by default in TLS 1.3;
+	# any explicit `curves` list replaces that default and silently drops
+	# the post-quantum group unless you remember to list it.
 }
 
 :5173 {
