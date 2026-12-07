@@ -16,8 +16,9 @@
  *    QR secret K (shown only in the QR fragment).
  * 2. The desktop sends its key share {type:'public-key'}:
  *    P-384 point (97 B) || ML-KEM encapsulation key (1568 B).
- * 3. The phone encapsulates to that key and replies {type:'sender-public-key'}
- *    with its share: P-384 point (97 B) || ML-KEM ciphertext (1568 B).
+ * 3. The phone (a P-384 key pair only, no ML-KEM pair of its own)
+ *    encapsulates to that key and replies {type:'sender-public-key'} with its
+ *    share: P-384 point (97 B) || ML-KEM ciphertext (1568 B).
  * 4. Both derive the master key (deriveSessionKeys) and the directional
  *    AES-GCM keys; the key-confirm (remote-mic-handshake.js) proves both
  *    ends hold the same keys before anything else is accepted.
@@ -47,21 +48,37 @@ function bytesToBase64(bytes) {
     return btoa(bin);
 }
 
-/**
- * Generate our ephemeral key material: a P-384 ECDH key pair plus an
- * ML-KEM-1024 key pair. Only the desktop uses the ML-KEM half (the phone
- * encapsulates to the desktop's key instead); generating it on both sides
- * keeps a single key-pair shape for about 1 ms of work.
- * @returns {Promise<{publicKey: CryptoKey, privateKey: CryptoKey,
- *   kem: {publicKey: Uint8Array, secretKey: Uint8Array}}>}
- */
-export async function generateKeyPair() {
-    const ec = await crypto.subtle.generateKey(
+/** Fresh P-384 ECDH key pair; the public point goes into our key share. */
+function generateEcdhKeyPair() {
+    return crypto.subtle.generateKey(
         { name: 'ECDH', namedCurve: 'P-384' },
         true, // extractable: the public point goes into our key share
         ['deriveBits']
     );
+}
+
+/**
+ * The desktop's ephemeral key material: a P-384 ECDH key pair plus an
+ * ML-KEM-1024 key pair. The desktop is the only side that decapsulates, so it
+ * is the only side holding an ML-KEM secret key.
+ * @returns {Promise<{publicKey: CryptoKey, privateKey: CryptoKey,
+ *   kem: {publicKey: Uint8Array, secretKey: Uint8Array}}>}
+ */
+export async function generateDesktopKeyPair() {
+    const ec = await generateEcdhKeyPair();
     return { publicKey: ec.publicKey, privateKey: ec.privateKey, kem: ml_kem1024.keygen() };
+}
+
+/**
+ * The phone's ephemeral key material: a P-384 ECDH key pair only. The phone
+ * encapsulates to the desktop's ML-KEM key (phoneSession) instead of owning
+ * one, so generating an ML-KEM pair here would leave an unused secret key
+ * sitting in memory.
+ * @returns {Promise<{publicKey: CryptoKey, privateKey: CryptoKey}>}
+ */
+export async function generatePhoneKeyPair() {
+    const ec = await generateEcdhKeyPair();
+    return { publicKey: ec.publicKey, privateKey: ec.privateKey };
 }
 
 /**
@@ -94,7 +111,7 @@ export function decodeKeyShare(b64) {
 
 /**
  * The desktop's key share: P-384 point || ML-KEM encapsulation key.
- * @param {{publicKey: CryptoKey, kem: {publicKey: Uint8Array}}} keyPair - from generateKeyPair()
+ * @param {{publicKey: CryptoKey, kem: {publicKey: Uint8Array}}} keyPair - from generateDesktopKeyPair()
  * @returns {Promise<string>} base64 (2220 chars)
  */
 export async function exportDesktopShare(keyPair) {
@@ -118,7 +135,7 @@ async function ecdhBits(privateKey, peerPoint) {
  * the phone's point, and derive the session keys. ML-KEM decapsulation never
  * fails on a well-sized ciphertext (implicit rejection yields an unrelated
  * secret), so a tampered ciphertext just makes the key-confirm fail.
- * @param {Object} keyPair - from generateKeyPair()
+ * @param {Object} keyPair - from generateDesktopKeyPair()
  * @param {string} phoneShareB64 - the phone's 'sender-public-key' payload
  * @param {string} qrSecret - K
  * @returns {Promise<{master: CryptoKey, phoneToDesktop: CryptoKey, desktopToPhone: CryptoKey}>}
@@ -137,7 +154,7 @@ export async function desktopSession(keyPair, phoneShareB64, qrSecret) {
  * (point || ciphertext) for the caller to send back; a second encapsulation
  * would be a different secret, so the caller must not run this twice for one
  * handshake (remote-mic-entry.jsx ignores duplicate 'public-key' messages).
- * @param {Object} keyPair - from generateKeyPair()
+ * @param {Object} keyPair - from generatePhoneKeyPair()
  * @param {string} desktopShareB64 - the desktop's 'public-key' payload
  * @param {string} qrSecret - K
  * @returns {Promise<{phoneShare: string, keys: {master: CryptoKey, phoneToDesktop: CryptoKey, desktopToPhone: CryptoKey}}>}

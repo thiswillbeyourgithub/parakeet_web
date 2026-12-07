@@ -15,7 +15,7 @@ import { createRoot } from 'react-dom/client';
 import '../vendor/atkinson-hyperlegible-next/fonts.css';
 import { RemoteMicRTC } from './lib/remote-webrtc.js';
 import {
-    generateKeyPair, phoneSession,
+    generatePhoneKeyPair, phoneSession,
     DIRECTION_PHONE_TO_DESKTOP, DIRECTION_DESKTOP_TO_PHONE
 } from './lib/remote-crypto.js';
 import {
@@ -161,7 +161,7 @@ function RemoteMicSender() {
     // the confirm decrypts, so nothing treats the session as bound early.
     const pendingRef = useRef(null);
     // F-137: synchronous handshake-in-progress flag. pendingRef is only set
-    // after several awaits (generateKeyPair, ML-KEM encapsulation, key
+    // after several awaits (generatePhoneKeyPair, ML-KEM encapsulation, key
     // derivation), so back-to-back public-key messages would otherwise all
     // pass the duplicate guard. Set true before the first await.
     const handshakeInProgressRef = useRef(false);
@@ -1056,7 +1056,7 @@ function RemoteMicSender() {
                             // and both key shares are mixed into HKDF: a relay
                             // that swapped shares derives different keys and
                             // the key-confirm frames below fail to decrypt.
-                            const keyPair = await generateKeyPair();
+                            const keyPair = await generatePhoneKeyPair();
                             const { phoneShare, keys: sessionKeys } = await phoneSession(
                                 keyPair, msg.key, roomInfoRef.current?.qrSecret);
                             rtc.sendMessage({ type: 'sender-public-key', key: phoneShare, v: REMOTE_MIC_PROTOCOL });

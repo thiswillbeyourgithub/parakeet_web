@@ -4,12 +4,12 @@
 
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateKeyPair, exportDesktopShare, phoneSession, decrypt, generateQrSecret, DIRECTION_PHONE_TO_DESKTOP as P2D } from '../../app/ui/src/lib/remote-crypto.js';
+import { generateDesktopKeyPair, generatePhoneKeyPair, exportDesktopShare, phoneSession, decrypt, generateQrSecret, DIRECTION_PHONE_TO_DESKTOP as P2D } from '../../app/ui/src/lib/remote-crypto.js';
 import { createSendRatchet, createRecvRatchet, REKEY_INTERVAL_MS } from '../../app/ui/src/lib/remote-mic-rekey.js';
 
 async function session() {
-    const desktopShare = await exportDesktopShare(await generateKeyPair());
-    return (await phoneSession(await generateKeyPair(), desktopShare, generateQrSecret())).keys;
+    const desktopShare = await exportDesktopShare(await generateDesktopKeyPair());
+    return (await phoneSession(await generatePhoneKeyPair(), desktopShare, generateQrSecret())).keys;
 }
 const bytes = (n) => new Uint8Array([n, n + 1, n + 2]).buffer;
 const read = (buf) => [...new Uint8Array(buf)];

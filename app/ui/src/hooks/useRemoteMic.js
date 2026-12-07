@@ -21,7 +21,7 @@ import { RemoteMicRTC } from '../lib/remote-webrtc.js';
 import { resamplePcmTo16k, createWavBlob } from '../lib/audio.js';
 import { sanitizeDeviceName } from '../lib/format.js';
 import {
-    generateKeyPair, exportDesktopShare, desktopSession,
+    generateDesktopKeyPair, exportDesktopShare, desktopSession,
     generateQrSecret, DIRECTION_PHONE_TO_DESKTOP, DIRECTION_DESKTOP_TO_PHONE
 } from '../lib/remote-crypto.js';
 import {
@@ -317,7 +317,7 @@ export function useRemoteMic({
       // Fresh hybrid key material (ECDH P-384 + ML-KEM-1024) for this room:
       // our share is the P-384 point || ML-KEM encapsulation key (2220
       // base64 chars), sent in {type:'public-key'}.
-      const keyPair = await generateKeyPair();
+      const keyPair = await generateDesktopKeyPair();
       const ourKeyBase64 = await exportDesktopShare(keyPair);
 
       rtc.onDisconnected = () => {

@@ -13,7 +13,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash, hkdfSync, createCipheriv, randomBytes } from 'node:crypto';
 import {
-  generateKeyPair, exportDesktopShare, decodeKeyShare, desktopSession, phoneSession,
+  generateDesktopKeyPair, generatePhoneKeyPair, exportDesktopShare, decodeKeyShare, desktopSession, phoneSession,
   deriveSessionKeys, deriveDirectionKey, DIRECTION_PHONE_TO_DESKTOP, DIRECTION_DESKTOP_TO_PHONE,
   generateQrSecret, isQrSecret, decodeQrSecret, QR_SECRET_BYTES, KDF_LABEL, SUITE,
   EC_POINT_BYTES, KEM_PART_BYTES, KEY_SHARE_BYTES,
@@ -28,8 +28,8 @@ const rnd = (n) => crypto.getRandomValues(new Uint8Array(n));
 // aKey/bKey are the phone-to-desktop key as each side derives it.
 async function pair({ qrA, qrB } = {}) {
   const k = generateQrSecret();
-  const a = await generateKeyPair(); // desktop
-  const b = await generateKeyPair(); // phone
+  const a = await generateDesktopKeyPair(); // desktop
+  const b = await generatePhoneKeyPair(); // phone
   const desktopShare = await exportDesktopShare(a);
   const { phoneShare, keys: phone } = await phoneSession(b, desktopShare, qrB ?? k);
   const desk = await desktopSession(a, phoneShare, qrA ?? k);
@@ -69,8 +69,18 @@ describe('key shares', () => {
     }
   });
 
-  test('decodeKeyShare rejects malformed shares before Web Crypto / ML-KEM', async () => {
-    const good = await exportDesktopShare(await generateKeyPair());
+  test('only the desktop key pair holds an ML-KEM secret key (the phone only encapsulates)', async () => {
+  const desktop = await generateDesktopKeyPair();
+  assert.equal(desktop.kem.publicKey.length, KEM_PART_BYTES);
+  assert.equal(desktop.kem.secretKey.length, 3168); // ML-KEM-1024 decapsulation key
+  const phone = await generatePhoneKeyPair();
+  assert.deepEqual(Object.keys(phone).sort(), ['privateKey', 'publicKey']);
+  assert.equal(phone.kem, undefined);
+  assert.equal(phone.privateKey.algorithm.namedCurve, 'P-384');
+});
+
+test('decodeKeyShare rejects malformed shares before Web Crypto / ML-KEM', async () => {
+    const good = await exportDesktopShare(await generateDesktopKeyPair());
     assert.throws(() => decodeKeyShare('not base64!'), /encoding/);
     assert.throws(() => decodeKeyShare('A'.repeat(2224)), /encoding/); // over the cap, never decoded
     assert.throws(() => decodeKeyShare(12), /encoding/);
@@ -82,16 +92,16 @@ describe('key shares', () => {
   });
 
   test('phoneSession refuses a desktop ML-KEM key failing the FIPS 203 modulus check', async () => {
-    const raw = Buffer.from(await exportDesktopShare(await generateKeyPair()), 'base64');
+    const raw = Buffer.from(await exportDesktopShare(await generateDesktopKeyPair()), 'base64');
     raw.fill(0xff, 97, 97 + 384); // first polynomial coefficients >= q
-    const phone = await generateKeyPair();
+    const phone = await generatePhoneKeyPair();
     await assert.rejects(() => phoneSession(phone, raw.toString('base64'), generateQrSecret()));
   });
 
   test('phoneSession refuses a P-384 point that is not on the curve', async () => {
-    const raw = Buffer.from(await exportDesktopShare(await generateKeyPair()), 'base64');
+    const raw = Buffer.from(await exportDesktopShare(await generateDesktopKeyPair()), 'base64');
     raw[96] ^= 1; // flip a bit of Y
-    const phone = await generateKeyPair();
+    const phone = await generatePhoneKeyPair();
     await assert.rejects(() => phoneSession(phone, raw.toString('base64'), generateQrSecret()));
   });
 
@@ -196,9 +206,9 @@ describe('protocol 6 key schedule', () => {
     // phone its own desktop share. Even if M knew K, each honest side binds
     // the shares it saw, so their keys cannot line up.
     const k = generateQrSecret();
-    const desktop = await generateKeyPair();
-    const m = await generateKeyPair();
-    const { keys: phone } = await phoneSession(await generateKeyPair(), await exportDesktopShare(m), k);
+    const desktop = await generateDesktopKeyPair();
+    const m = await generateDesktopKeyPair(); // plays both roles: desktop to the phone, phone to the desktop
+    const { keys: phone } = await phoneSession(await generatePhoneKeyPair(), await exportDesktopShare(m), k);
     const { phoneShare: mToDesktop } = await phoneSession(m, await exportDesktopShare(desktop), k);
     const desk = await desktopSession(desktop, mToDesktop, k);
     const pkt = await encrypt(enc('x'), phone.phoneToDesktop);
