@@ -200,8 +200,14 @@ test('an adapter without shader-f16 on a source with no int8 is neither prefetch
   expect(seen.assets, 'probe artifacts prefetched for a GPU the app would never pick').toEqual([]);
 
   await loadBtn.click();
-  // The load must start immediately: no measurement in front of it.
-  await expect(page.locator('.controls')).toHaveCount(1, { timeout: 15000 });
+  // The load must run with no measurement in front of it. It cannot succeed:
+  // this source has no int8 encoder, and the local source is not parked by
+  // stallWeights, so the load reaches its WASM int8 fallback, finds nothing to
+  // fetch and fails within milliseconds. `.controls` only exists during that
+  // blink, so waiting on it raced (missed under full-suite load, 2026-12-07).
+  // The unservable popup is the load's deterministic END, which also makes the
+  // no-probe assertion below cover the whole load rather than its first instant.
+  await expect(page.locator('[data-testid="model-unservable-modal"]')).toBeVisible({ timeout: 15000 });
   expect(seen.logs, 'probe ran for a GPU the app would never pick').toEqual([]);
   expect(seen.assets, 'probe artifacts fetched on the load click').toEqual([]);
 });
