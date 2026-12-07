@@ -5,7 +5,7 @@
  * rather than scattered hardcoded constants.
  */
 
-import { ULTIMED_MODEL_REPO, ULTIMED_V1_REPO } from './defaultRepos.js';
+import { ULTIMED_MODEL_REPO, ULTIMED_V2_1_REPO } from './defaultRepos.js';
 
 /**
  * Language display names for supported languages.
@@ -87,17 +87,17 @@ export const MODELS = {
     repoId: 'Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx',
     displayName: 'Parakeet TDT 0.6B v3 Ultra (Multilingual)',
   },
-  // UltiMed v2.1, the medical default since 2026-12-07.
+  // UltiMed v1, the medical default.
   'parakeet-tdt-0.6b-v3-ultra-ultimed': {
     ...ULTIMED,
     repoId: ULTIMED_MODEL_REPO,
-    displayName: 'Parakeet TDT 0.6B v3 ultra UltiMed v2.1 (French medical)',
-  },
-  // UltiMed v1, the previous default, kept as an alternative.
-  'parakeet-tdt-0.6b-v3-ultra-ultimed-v1': {
-    ...ULTIMED,
-    repoId: ULTIMED_V1_REPO,
     displayName: 'Parakeet TDT 0.6B v3 ultra UltiMed v1 (French medical)',
+  },
+  // UltiMed v2.1 (released 2026-12-07), a supported alternative to v1.
+  'parakeet-tdt-0.6b-v3-ultra-ultimed-v2.1': {
+    ...ULTIMED,
+    repoId: ULTIMED_V2_1_REPO,
+    displayName: 'Parakeet TDT 0.6B v3 ultra UltiMed v2.1 (French medical)',
   },
 };
 

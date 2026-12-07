@@ -21,14 +21,13 @@ import {
   repoPickerLabel,
   isExperimentalRepo,
 } from '../../app/ui/src/lib/modelRepos.js';
-import { ULTIMED_MODEL_REPO, ULTIMED_V1_REPO } from '../../app/src/defaultRepos.js';
+import { ULTIMED_MODEL_REPO, ULTIMED_V2_1_REPO } from '../../app/src/defaultRepos.js';
 
 const BASE = 'Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx';
-// The UltiMed model (v2.1 since 2026-12-07), its predecessor v1 (kept as an
-// alternative), the retired v2 id, and an experimental-by-name redux build.
-const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
-const ULTIMED_V1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
+const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
 const ULTIMED_V2 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2-onnx';
+const ULTIMED_V2_1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
+// Experimental by name (-experimental-onnx), unlike both UltiMed ultra builds.
 const REDUX_UM = 'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx';
 const BOTH = [BASE, ULTIMED];
 
@@ -48,7 +47,7 @@ describe('parseModelRepos', () => {
   });
 
   test('UltiMed v1 and v2.1 keep the configured order (neither is experimental)', () => {
-    assert.deepEqual(parseModelRepos(`${ULTIMED_V1},${BASE},${ULTIMED}`), [ULTIMED_V1, BASE, ULTIMED]);
+    assert.deepEqual(parseModelRepos(`${ULTIMED_V2_1},${BASE},${ULTIMED}`), [ULTIMED_V2_1, BASE, ULTIMED]);
   });
 
   test('tolerates whitespace, blank entries and a trailing comma', () => {
@@ -75,13 +74,12 @@ describe('parseModelRepos', () => {
 describe('shortRepoLabel', () => {
   test('strips owner, shared model stem and the -onnx suffix', () => {
     assert.equal(shortRepoLabel(BASE), 'optimized');
-    assert.equal(shortRepoLabel(ULTIMED), 'ultra-UltiMed-v2.1');
-    assert.equal(shortRepoLabel(ULTIMED_V1), 'ultra-UltiMed-v1');
+    assert.equal(shortRepoLabel(ULTIMED), 'ultra-UltiMed-v1');
   });
 
   test('keeps the product casing intact', () => {
     // Lowercasing would make the picker read as a typo of the real name.
-    assert.equal(shortRepoLabel(ULTIMED), 'ultra-UltiMed-v2.1');
+    assert.equal(shortRepoLabel(ULTIMED), 'ultra-UltiMed-v1');
   });
 
   test('falls back to the bare repo name when stripping would leave nothing', () => {
@@ -118,7 +116,7 @@ describe('matchModelRepo', () => {
   });
 
   test('the bare repo name matches', () => {
-    assert.equal(matchModelRepo('parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx', BOTH), ULTIMED);
+    assert.equal(matchModelRepo('parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx', BOTH), ULTIMED);
   });
 
   test('a label prefix matches', () => {
@@ -187,13 +185,13 @@ describe('matchModelRepo', () => {
   });
 
   test('with UltiMed v1 and v2.1 both offered, only the versioned labels pick one', () => {
-    // The medical-mode preset queries 'ultra-ultimed-v2.1': the exact short
-    // label of v2.1, so the exact-label tier settles it even though 'ultimed'
-    // and 'ultra-ultimed' match both versions (and redux-UltiMed).
+    // The medical-mode preset queries 'ultra-ultimed-v1', the exact short label
+    // of v1, so the exact-label tier settles it even though 'ultimed' and
+    // 'ultra-ultimed' match both versions (and redux-UltiMed).
     const ULTRA = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx';
-    const list = parseModelRepos(`${ULTRA},${ULTIMED},${ULTIMED_V1},${REDUX_UM}`);
-    assert.equal(matchModelRepo('ultra-ultimed-v2.1', list), ULTIMED);
-    assert.equal(matchModelRepo('ultra-ultimed-v1', list), ULTIMED_V1);
+    const list = parseModelRepos(`${ULTRA},${ULTIMED_V2_1},${ULTIMED},${REDUX_UM}`);
+    assert.equal(matchModelRepo('ultra-ultimed-v1', list), ULTIMED);
+    assert.equal(matchModelRepo('ultra-ultimed-v2.1', list), ULTIMED_V2_1);
     assert.equal(matchModelRepo('ultra-ultimed', list), null);
     assert.equal(matchModelRepo('ultimed', list), null);
     assert.equal(matchModelRepo('ultra', list), ULTRA);
@@ -261,52 +259,52 @@ describe('migrateRepoId', () => {
       'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx');
   });
 
-  test('both pre-v2 UltiMed ids map to the UltiMed model (v2.1), the v1 id is left alone', () => {
-    // Neither pre-v2 id named a version, so a saved pick, an old link or an
-    // operator env holding one means "the UltiMed model": v2.1 since
-    // 2026-12-07. The v1 id names a model still published and offered as an
-    // alternative, so it must NOT be migrated.
+  test('both v1-era UltiMed ids map to UltiMed v1, the explicit v2.1 id does not', () => {
+    // The hub renamed -ultra-UltiMed-onnx to -ultra-UltiMed-v1-onnx when v2
+    // shipped. Neither old id named a version, so a saved pick, an old link or
+    // an operator env holding one means "the UltiMed model": v1 again since
+    // 2026-11-23, when v2 measured worse, and still v1 after v2.1 shipped as
+    // an alternative on 2026-12-07 (owner decision).
     assert.equal(ULTIMED, ULTIMED_MODEL_REPO);
+    assert.equal(ULTIMED_V2_1, ULTIMED_V2_1_REPO);
     assert.equal(migrateRepoId(PRE_V2), ULTIMED);
     assert.equal(migrateRepoId(PRE_ULTRA), ULTIMED);
-    assert.equal(migrateRepoId(ULTIMED_V1), ULTIMED_V1);
-    assert.equal(migrateRepoId(ULTIMED_V1_REPO), ULTIMED_V1);
+    assert.equal(migrateRepoId(ULTIMED_V2_1), ULTIMED_V2_1);
   });
 
   test('the v2 id maps to v2.1, the repo it was renamed to', () => {
     // The hub renamed -ultra-UltiMed-v2-onnx to -ultra-UltiMed-v2.1-onnx when
     // the v2.1 retrain replaced v2: a saved v2 pick, link or env entry loads
-    // v2.1.
-    assert.equal(migrateRepoId(ULTIMED_V2), ULTIMED);
-    assert.deepEqual(parseModelRepos(`${ULTIMED_V2},${BASE},${ULTIMED_V1}`), [ULTIMED, BASE, ULTIMED_V1]);
-    assert.deepEqual(parseModelRepos(`${BASE},${ULTIMED_V2},${ULTIMED}`), BOTH);
-    assert.equal(matchModelRepo(ULTIMED_V2, [BASE, ULTIMED_V1, ULTIMED]), ULTIMED);
-    assert.equal(matchModelRepo('ultra-ultimed-v2', [BASE, ULTIMED_V1, ULTIMED]), ULTIMED);
+    // v2.1, a normal pick, so it keeps its place in the configured order.
+    assert.equal(migrateRepoId(ULTIMED_V2), ULTIMED_V2_1);
+    assert.deepEqual(parseModelRepos(`${ULTIMED_V2},${BASE},${ULTIMED}`), [ULTIMED_V2_1, BASE, ULTIMED]);
+    assert.deepEqual(parseModelRepos(`${BASE},${ULTIMED_V2},${ULTIMED_V2_1}`), [BASE, ULTIMED_V2_1]);
+    assert.equal(matchModelRepo(ULTIMED_V2, [BASE, ULTIMED, ULTIMED_V2_1]), ULTIMED_V2_1);
+    assert.equal(matchModelRepo('ultra-ultimed-v2', [BASE, ULTIMED, ULTIMED_V2_1]), ULTIMED_V2_1);
   });
 
-  test('a VITE_MODEL_REPO still listing a pre-v2 id offers v2.1, without a duplicate', () => {
+  test('a VITE_MODEL_REPO still listing a v1-era id offers v1, without a duplicate', () => {
     assert.deepEqual(parseModelRepos(`${BASE},${PRE_V2}`), BOTH);
     assert.deepEqual(parseModelRepos(`${BASE},${PRE_V2},${PRE_ULTRA},${ULTIMED}`), BOTH);
-    assert.deepEqual(parseModelRepos(`${BASE},${PRE_V2},${ULTIMED_V1}`), [BASE, ULTIMED, ULTIMED_V1]);
   });
 
-  test('an old ?model= link naming a pre-v2 id, or the ultra-ultimed slug, still resolves to v2.1', () => {
+  test('an old ?model= link naming a v1-era id, or the ultra-ultimed slug, still resolves to v1', () => {
     assert.equal(matchModelRepo(PRE_V2, BOTH), ULTIMED);
     assert.equal(matchModelRepo(PRE_ULTRA, BOTH), ULTIMED);
     assert.equal(matchModelRepo('ultra-ultimed', BOTH), ULTIMED);
-    assert.equal(shortRepoLabel(ULTIMED), 'ultra-UltiMed-v2.1');
+    assert.equal(shortRepoLabel(ULTIMED), 'ultra-UltiMed-v1');
   });
 
   test('leaves every other value alone', () => {
-    for (const id of [ULTIMED, ULTIMED_V1, REDUX_UM, BASE, 'owner/x', null, undefined]) assert.equal(migrateRepoId(id), id);
+    for (const id of [ULTIMED, ULTIMED_V2_1, REDUX_UM, BASE, 'owner/x', null, undefined]) assert.equal(migrateRepoId(id), id);
   });
 });
 
 describe('repoPickerLabel', () => {
   test('marks only experimental repos', () => {
     assert.equal(repoPickerLabel(REDUX_UM, 'experimental'), 'redux-UltiMed-v2-experimental (experimental)');
-    assert.equal(repoPickerLabel(ULTIMED, 'experimental'), 'ultra-UltiMed-v2.1');
-    assert.equal(repoPickerLabel(ULTIMED_V1, 'experimental'), 'ultra-UltiMed-v1');
+    assert.equal(repoPickerLabel(ULTIMED, 'experimental'), 'ultra-UltiMed-v1');
+    assert.equal(repoPickerLabel(ULTIMED_V2_1, 'experimental'), 'ultra-UltiMed-v2.1');
   });
 });
 
@@ -314,7 +312,8 @@ describe('isExperimentalRepo', () => {
   test('is decided by the -experimental-onnx name suffix', () => {
     assert.equal(isExperimentalRepo(REDUX_UM), true);
     assert.equal(isExperimentalRepo('owner/some-model-experimental-onnx'), true);
-    for (const id of [ULTIMED, ULTIMED_V1, BASE, DEFAULT_MODEL_REPO, 'owner/experimental-onnx-but-not-suffix', null, undefined]) {
+    // UltiMed v2.1 was experimental until 2026-12-07: now a normal pick.
+    for (const id of [ULTIMED, ULTIMED_V2_1, BASE, DEFAULT_MODEL_REPO, 'owner/experimental-onnx-but-not-suffix', null, undefined]) {
       assert.equal(isExperimentalRepo(id), false, `for ${id}`);
     }
   });

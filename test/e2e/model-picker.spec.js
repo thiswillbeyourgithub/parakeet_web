@@ -16,7 +16,7 @@ import { test, expect } from '@playwright/test';
 import { seedSettings, readSetting } from './seed.mjs';
 
 const BASE = 'Olicorne/parakeet-tdt-0.6b-v3-optimized-onnx';
-const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
+const ULTIMED = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
 
 /** Boot the app with a two-repo instance config. */
 async function configureTwoRepos(page) {
@@ -54,7 +54,7 @@ test('the picker offers every configured repo and defaults to the first', async 
   await expect(options.nth(0)).toHaveAttribute('value', BASE);
   await expect(options.nth(1)).toHaveAttribute('value', ULTIMED);
   await expect(options.nth(0)).toHaveText('optimized');
-  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v2.1');
+  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v1');
   await expect(options.nth(1)).toHaveAttribute('title', ULTIMED);
 
   // A visitor who has never chosen gets the first entry.
@@ -183,23 +183,42 @@ test('a saved repo the operator has removed is discarded', async ({ page }) => {
   await expect(page.locator('.settings-sidebar')).not.toContainText(ULTIMED);
 });
 
-test('an experimental repo is tagged, listed last, warns, and is not remembered', async ({ page }) => {
-  // A repo whose id ends in -experimental-onnx (the redux-UltiMed hybrids) is
-  // experimental: picking it must warn and must not survive a reload, or a
-  // visitor stays stuck on a model that is not the default. UltiMed v1, kept
-  // as an alternative since v2.1 became the UltiMed model, is NOT tagged.
-  const REDUX_UM = 'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx';
-  const V1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx';
-  await page.addInitScript(([redux, base, v1]) => {
-    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: [redux, base, v1].join(',') };
-  }, [REDUX_UM, BASE, V1]);
+test('UltiMed v2.1 is a normal pick: untagged, no warning, remembered', async ({ page }) => {
+  // v2.1 was experimental until 2026-12-07; it is now a supported alternative
+  // to v1, so it keeps its place in the list and survives a reload.
+  const V2_1 = 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx';
+  await page.addInitScript(([base, v1, v21]) => {
+    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: [base, v1, v21].join(',') };
+  }, [BASE, ULTIMED, V2_1]);
   await page.goto('/');
   const picker = await openEngineSettings(page);
   const options = picker.locator('option');
-  await expect(options.nth(1)).toHaveAttribute('value', V1);
-  await expect(options.nth(1)).toHaveText('ultra-UltiMed-v1');
-  await expect(options.nth(2)).toHaveAttribute('value', REDUX_UM);
-  await expect(options.nth(2)).toHaveText('redux-UltiMed-v2-experimental (experimental)');
+  await expect(options.nth(2)).toHaveAttribute('value', V2_1);
+  await expect(options.nth(2)).toHaveText('ultra-UltiMed-v2.1');
+
+  const dialogs = [];
+  page.on('dialog', (d) => { dialogs.push(d.message()); d.accept(); });
+  await picker.selectOption(V2_1);
+  await expect.poll(() => readSetting(page, 'modelRepo'), { timeout: 15000 }).toBe(V2_1);
+  expect(dialogs).toEqual([]);
+
+  await page.reload();
+  await expect(await openEngineSettings(page)).toHaveValue(V2_1);
+});
+
+test('an experimental repo is tagged, listed last, warns, and is not remembered', async ({ page }) => {
+  // A repo whose id ends in -experimental-onnx (the redux-UltiMed hybrids):
+  // picking it must warn and must not survive a reload, or a visitor stays
+  // stuck on a model that is not the default.
+  const REDUX_UM = 'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx';
+  await page.addInitScript(([redux, base]) => {
+    window.__CONFIG__ = { VITE_MODEL_SOURCE: 'local', VITE_MODEL_REPO: [redux, base].join(',') };
+  }, [REDUX_UM, BASE]);
+  await page.goto('/');
+  const picker = await openEngineSettings(page);
+  const options = picker.locator('option');
+  await expect(options.nth(1)).toHaveAttribute('value', REDUX_UM);
+  await expect(options.nth(1)).toHaveText('redux-UltiMed-v2-experimental (experimental)');
   await expect(picker).toHaveValue(BASE);
 
   const dialogs = [];

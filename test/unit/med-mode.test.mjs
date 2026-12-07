@@ -20,7 +20,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { MIN_AUDIO_SPEED_PERCENT, MAX_AUDIO_SPEED_PERCENT } from '../../app/ui/src/lib/timeStretch.js';
 import { matchModelRepo, parseModelRepos } from '../../app/ui/src/lib/modelRepos.js';
-import { ULTIMED_MODEL_REPO, ULTIMED_V1_REPO } from '../../app/src/defaultRepos.js';
+import { ULTIMED_MODEL_REPO, ULTIMED_V2_1_REPO } from '../../app/src/defaultRepos.js';
 
 import {
   MED_MODE_ALIASES,
@@ -88,38 +88,33 @@ describe('MED_MODE_PRESET: the station the preset actually configures', () => {
   test('pins the medical model query, resolved against the offered repos', () => {
     // Deliberately a QUERY for matchModelRepo, not a repo id: the preset has to
     // resolve against whatever the operator put in VITE_MODEL_REPO.
-    assert.equal(MED_MODE_PRESET.modelQuery, 'ultra-ultimed-v2.1');
+    assert.equal(MED_MODE_PRESET.modelQuery, 'ultra-ultimed-v1');
   });
 
   test('resolves to the ultra finetune even when redux-UltiMed-experimental is offered too', () => {
     const repos = [
       'Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx',
-      'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx',
+      'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx',
       'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx',
     ];
     assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, repos),
-      'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx');
+      'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx');
   });
 
-  test('picks UltiMed v2.1 (the UltiMed model) when v1 is offered too, and on an env still naming a pre-v2 id', () => {
+  test('picks UltiMed v1 (the medical default) when v2.1 is offered too, and on an env still naming the pre-v2 id', () => {
     // "ultra-ultimed" alone is a prefix of both v1 and v2.1 labels, so a list
     // offering both would be ambiguous (null) and ?mode=med would keep the
     // current model. The pre-v2 id is migrated by parseModelRepos.
-    const V1 = ULTIMED_V1_REPO;
-    const V2_1 = ULTIMED_MODEL_REPO;
+    const V1 = ULTIMED_MODEL_REPO;
+    const V2_1 = ULTIMED_V2_1_REPO;
+    assert.equal(V1, 'Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v1-onnx');
     const REDUX_UM = 'Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx';
-    const all = parseModelRepos(['Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx', V1, V2_1, REDUX_UM].join(','));
-    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, all), V2_1);
-    // Order in the operator's list does not matter.
-    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, [...all].reverse()), V2_1);
+    const all = parseModelRepos(['Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx', V2_1, V1, REDUX_UM].join(','));
+    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, all), V1);
+    // The order of the operator's list does not matter.
+    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, [...all].reverse()), V1);
     const legacyEnv = parseModelRepos('Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx,Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-onnx');
-    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, legacyEnv), V2_1);
-  });
-
-  test('an instance offering only UltiMed v1 gets no match (warning, model kept)', () => {
-    // Conservative by design: the preset names v2.1, so it never silently
-    // swaps in another version.
-    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, ['Olicorne/parakeet-tdt-0.6b-v3-ultra-onnx', ULTIMED_V1_REPO]), null);
+    assert.equal(matchModelRepo(MED_MODE_PRESET.modelQuery, legacyEnv), V1);
   });
 
   test('pins the French medical phrase list', () => {
