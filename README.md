@@ -475,7 +475,8 @@ first, then the French medical fine-tune, UltiMed v1 (see the top of this
 README for what each one is). UltiMed v2.1
 (`Olicorne/parakeet-tdt-0.6b-v3-ultra-UltiMed-v2.1-onnx`) can be appended as an
 alternative, a normal pick remembered like any other. The reference deployment appends
-`Olicorne/parakeet-tdt-0.6b-v3-redux-onnx` to the same list.
+v2.1, `Olicorne/parakeet-tdt-0.6b-v3-redux-onnx` and the experimental
+`Olicorne/parakeet-tdt-0.6b-v3-redux-UltiMed-v2-experimental-onnx` to the same list.
 
 No spaces around the commas: a space is not a legal HuggingFace repo-id
 character, and the container refuses to start rather than serve an id it
