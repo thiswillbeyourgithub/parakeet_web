@@ -9,6 +9,7 @@
 - The French medical word list is now split in two: drug names are boosted at strength 1, other medical terms more gently (0.33). On 400 French medical clips (UltiMed v1, int8, beam 5) this lowered the word error rate from 4.37% without boosting to 4.19%.
 - New **Slow down the audio** setting (Model and performance): the audio is stretched before transcription, without changing the pitch, which can help with fast speakers. Playback, saved audio and word timestamps are unaffected. Medical mode sets it to 80%.
 - The drug-name and medical-term fixes now hold about 60,000 rules (up from about 25,000), including variants mined from UltiMed v2.1 on noisy, slowed-down and sped-up audio.
+- A fix whose replacement starts with an article no longer doubles it after an elision: "l'asperlatine" stays as written instead of becoming "l'la scarlatine" (about 5,700 rules concerned).
 - Dictation: "trois points" alone no longer becomes an ellipsis, so "trois points de suture" stays as written. "Trois petits points" and "points de suspension" still work.
 
 ## Remote microphone

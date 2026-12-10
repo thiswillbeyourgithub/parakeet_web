@@ -9,6 +9,7 @@
 - La liste de mots médicaux français est maintenant séparée en deux : les noms de médicaments sont renforcés à la force 1, les autres termes médicaux plus légèrement (0,33). Sur 400 extraits médicaux français (UltiMed v1, int8, faisceau 5), le taux d'erreur de mots passe de 4,37 % sans renforcement à 4,19 %.
 - Nouveau réglage **Ralentir l'audio** (Modèle et performance) : l'audio est étiré avant la transcription, sans changer la hauteur de la voix, ce qui peut aider avec les personnes qui parlent vite. La lecture, l'audio enregistré et les horodatages des mots ne changent pas. Le mode médical le règle à 80 %.
 - Les corrections de noms de médicaments et de termes médicaux comptent maintenant environ 60 000 règles (contre environ 25 000), dont des variantes trouvées avec UltiMed v2.1 sur de l'audio bruité, ralenti et accéléré.
+- Une correction dont le remplacement commence par un article ne le double plus après une élision : « l'asperlatine » reste tel quel au lieu de devenir « l'la scarlatine » (environ 5 700 règles concernées).
 - Dictée : « trois points » seul ne devient plus des points de suspension, donc « trois points de suture » reste tel quel. « Trois petits points » et « points de suspension » fonctionnent toujours.
 
 ## Micro à distance
