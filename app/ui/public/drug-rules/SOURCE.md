@@ -1,6 +1,6 @@
 # Compiled drug-name and medical-term fix rules
 
-- File: `drug_rules.json`, compiled by `scripts/compile-drug-rules.mjs` from the six rule files of the UltiMed v2 regex repo, in this order (59,673 rules at the last refresh, regex repo tag `2026.12.10`, commit `5535613`):
+- File: `drug_rules.json`, compiled by `scripts/compile-drug-rules.mjs` from the six rule files of the UltiMed v2 regex repo, in this order (59,673 rules at the last refresh, regex repo tag `2026.12.10.1`, commit `62e39eb`):
   1. `rules/drug_fix_rules.jsonl`: drug names (4,803 rules)
   2. `rules/dictionary_fix_rules.jsonl`: medical terms, dictionary subset (47,283 rules)
   3. `rules/parhaf_fix_rules.jsonl`: medical terms, PARHAF subset (5,052 rules)
