@@ -8,6 +8,7 @@
 // real vendored rule file.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import v8 from 'node:v8';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
@@ -18,7 +19,18 @@ import {
   anchorRuleIds,
   traceDrugRules,
   DRUG_RULES_FORMAT,
+  DRUG_RULES_MAX_BYTES,
 } from '../../app/ui/src/lib/drugRules.js';
+
+// The naive pass below runs EVERY rule of the committed file several times.
+// V8 compiles a regex to native code from its second run on, and ~60k native
+// regexes (the 2026.12.10 rules: 59,673) exceed V8's code-memory cap: the
+// process dies with "heap out of memory" in RegExpMacroAssembler, at ~870 MB,
+// whatever --max-old-space-size says. The app never gets there (it only
+// builds the rules whose anchor is in the text), so keep this file's regexes
+// in V8's bytecode interpreter, which gives the same matches. node --test runs
+// each test file in its own process, so the flag stays local to this file.
+v8.setFlagsFromString('--regexp-interpret-all');
 
 // Build stage then runtime stage, through a real JSON round trip, exactly the
 // path the rules take from the regex repo to the browser.
@@ -210,14 +222,23 @@ describe('loadDrugRules (runtime stage)', () => {
 
 describe('committed drug_rules.json', () => {
   const path = fileURLToPath(new URL('../../app/ui/public/drug-rules/drug_rules.json', import.meta.url));
-  const data = JSON.parse(readFileSync(path, 'utf8'));
+  const raw = readFileSync(path);
+  const data = JSON.parse(raw.toString('utf8'));
+
+  test('fits under the fetch cap the app applies to it', () => {
+    // Past DRUG_RULES_MAX_BYTES the app refuses the file and dictates with no
+    // drug rules at all. The 2026.12.10 refresh (50.3 MB) landed 77 KB under
+    // the old 48 MiB cap.
+    assert.ok(raw.length <= DRUG_RULES_MAX_BYTES,
+      `${raw.length} bytes > DRUG_RULES_MAX_BYTES (${DRUG_RULES_MAX_BYTES}): raise the cap in drugRules.js`);
+  });
   const c = loadDrugRules(data);
 
   test('loads whole, with its provenance', () => {
     assert.ok(c, 'loadDrugRules refused the committed file');
     // A truncated or half-written compile, not a count to track: since
-    // 03_merge_rules.py folds same-replacement rules, ~55k variants ship as
-    // ~25k rules.
+    // 03_merge_rules.py folds same-replacement rules, the 2026.12.10 file's
+    // ~423k variants ship as ~60k rules.
     assert.ok(c.rules.length > 20000, `only ${c.rules.length} rules`);
     // The UltiMed v2 regex repo's six files in their apply order (the
     // hand-written rules LAST), each with its own hash.

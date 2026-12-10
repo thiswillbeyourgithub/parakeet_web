@@ -36,8 +36,13 @@ const UNSAFE_REPLACEMENT = /[\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]/;
 
 /** Where the app serves the compiled rules (app/ui/public/drug-rules/). */
 export const DRUG_RULES_URL = '/drug-rules/drug_rules.json';
-/** Fetch cap: the compiled v2 rules are ~11.1 MB, so leave room for them to grow. */
-export const DRUG_RULES_MAX_BYTES = 48 * 1024 * 1024;
+/**
+ * Fetch cap, on the decompressed body. The compiled rules of regex repo tag
+ * 2026.12.10 are 50.3 MB (59,673 rules, ~3.6 MB brotli on the wire), so leave
+ * room for them to grow; the committed-file test fails before a refresh
+ * outgrows it (past the cap the app would silently run without the rules).
+ */
+export const DRUG_RULES_MAX_BYTES = 96 * 1024 * 1024;
 /** Bumped whenever the compiled layout changes; loadDrugRules refuses others. */
 export const DRUG_RULES_FORMAT = 1;
 
