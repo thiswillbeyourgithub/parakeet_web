@@ -268,7 +268,7 @@
 	header @dictation_regex Cache-Control "no-cache, must-revalidate"
 	@boost_phrases path /boost-phrases/*
 	header @boost_phrases Cache-Control "no-cache, must-revalidate"
-	# Compiled drug-name fix rules (1.9 MB, ~130 KB as the brotli sidecar the
+	# Compiled drug-name fix rules (~50 MB, ~3.6 MB as the brotli sidecar the
 	# /drug-rules/ handle below serves): revalidate like the other rule
 	# sources so a refreshed rule set reaches users on next load.
 	@drug_rules path /drug-rules/*
