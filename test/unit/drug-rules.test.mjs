@@ -264,6 +264,11 @@ describe('committed drug_rules.json', () => {
     // The order: the hand-written avirus -> "à virus" runs LAST, so the
     // dictionary rule for the whole phrase gets to match first.
     assert.equal(applyDrugRules('Une leucémie avirus.', c), 'Une leukemia virus.');
+    // A rule whose replacement starts with an article never fires after an
+    // elision (regex repo 2026.12.10.1): no more "l'la scarlatine".
+    assert.equal(applyDrugRules("l'asperlatine", c), "l'asperlatine");
+    assert.equal(applyDrugRules('une asperlatine', c), 'une la scarlatine');
+    assert.equal(applyDrugRules("d'audiurétiques", c), "d'audiurétiques");
     // And the trace names the misheard words, not just the fixed text.
     const { rewrites } = traceDrugRules('Traitement par voltaren et ultibro-bris-jaller.', c);
     assert.deepEqual(rewrites.map((r) => [r.from, r.to]),
