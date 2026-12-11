@@ -18,7 +18,7 @@
     "onnxruntime-web": "1.30.0"
   },
   "overrides": {
-    "protobufjs": "^7.6.5"
+    "protobufjs": "^7.6.6"
   },
   "author": "Olivier Cornelis",
   "license": "AGPL-3.0",
