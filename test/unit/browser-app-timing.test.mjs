@@ -1,11 +1,11 @@
-// parseTimingLine (scripts/lib/browser-app.mjs): the shared reader the browser
+// parseTimingLine (scripts/lib/timing-line.mjs, re-exported by browser-app.mjs): the shared reader the browser
 // harnesses (webgpu-check.mjs, transcribe-browser.mjs) use for App.jsx's own
 // end-of-run timing lines. The fixtures below are built exactly the way
 // App.jsx formats them, so a change on either side shows up here.
 // Written with Claude Code.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseTimingLine } from '../../scripts/lib/browser-app.mjs';
+import { parseTimingLine } from '../../scripts/lib/timing-line.mjs';
 
 test('reads the total time, with and without the beam estimate suffix', () => {
   assert.deepEqual(
