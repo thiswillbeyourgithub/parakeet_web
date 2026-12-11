@@ -18,6 +18,10 @@
 - Dès qu'un téléphone est connecté, le secret contenu dans le QR code est remplacé : quelqu'un qui lit l'historique du navigateur du téléphone ne peut plus s'en servir pour prendre sa place.
 - Les deux côtés doivent utiliser cette version : un ancien onglet resté ouvert sur le téléphone ou l'ordinateur refusera l'appairage. Rechargez-le.
 
+## Corrections
+
+- Dans de rares cas, l'application pouvait oublier tous vos réglages au rechargement suivant. Ils sont désormais conservés.
+
 ## Sécurité
 
 - La bibliothèque WebSocket du serveur de signalisation a été mise à jour pour corriger une faille qui permettait à un pair d'épuiser la mémoire du serveur en l'inondant de pings.

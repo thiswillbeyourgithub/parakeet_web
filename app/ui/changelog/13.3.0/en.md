@@ -18,6 +18,10 @@
 - Once a phone has connected, the secret contained in the QR code is replaced, so someone reading the phone's browser history can no longer use it to take the phone's place.
 - Both sides must run this version: an older tab left open on the phone or the computer will refuse to pair. Reload it.
 
+## Fixes
+
+- In rare cases the app could forget all your settings on the next reload. They are now kept.
+
 ## Security
 
 - The signaling server's WebSocket library was updated to fix a flaw that let a peer exhaust the server's memory by flooding it with pings.
