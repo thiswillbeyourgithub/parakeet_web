@@ -2,7 +2,7 @@
 // caching paths under Node, which has no IndexedDB of its own.
 //
 // It implements only what app/src/idb.js actually uses: open() with
-// onupgradeneeded/onsuccess, and a store with get/put/delete/getAllKeys/clear,
+// onupgradeneeded/onsuccess/onerror and the real version rules, and a store with get/put/delete/getAllKeys/clear,
 // every one of them firing its callback on a LATER turn so the caller has had
 // time to assign its handlers synchronously after the call returns. Reaching
 // for a full fake-indexeddb dependency would pull a package in to cover six
@@ -109,19 +109,43 @@ function makeFakeDb(version) {
 
 const fakeDbs = new Map(); // dbName -> fake db object
 
-export function fakeIndexedDBOpen(name, version = 1) {
+// Version semantics of the real API, which openIdb's recovery paths depend on:
+// a versionless open gets the existing version (1 for a new DB), asking for a
+// LOWER version than the DB has rejects with a VersionError and leaves the DB
+// alone, and a higher one upgrades it (onupgradeneeded, then success).
+export function fakeIndexedDBOpen(name, version) {
   const request = makeRequest();
   later(() => {
-    const isNew = !fakeDbs.has(name);
-    if (isNew) fakeDbs.set(name, makeFakeDb(version));
+    const existing = fakeDbs.get(name);
+    const target = version === undefined ? (existing ? existing.version : 1) : version;
+    if (existing && target < existing.version) {
+      request.error = new DOMException(
+        `The requested version (${target}) is less than the existing version (${existing.version}).`,
+        'VersionError',
+      );
+      if (request.onerror) request.onerror();
+      return;
+    }
+    if (!existing) fakeDbs.set(name, makeFakeDb(target));
     const db = fakeDbs.get(name);
+    const upgrade = !existing || target > db.version;
+    db.version = target;
     request.result = db;
-    // A brand-new DB gets the upgrade callback first (that is where idb.js
-    // creates the object store), then success.
-    if (isNew && request.onupgradeneeded) request.onupgradeneeded({ target: { result: db } });
+    // A new or upgraded DB gets the upgrade callback first (that is where
+    // idb.js creates the object store), then success.
+    if (upgrade && request.onupgradeneeded) request.onupgradeneeded({ target: { result: db } });
     if (request.onsuccess) request.onsuccess();
   });
   return request;
+}
+
+// Put a DB in a given state before the code under test opens it, e.g. the
+// version-2 DB openIdb's own self-heal leaves behind.
+export function fakeIdbCreateDb(name, version, storeNames = []) {
+  const db = makeFakeDb(version);
+  for (const s of storeNames) db.createObjectStore(s);
+  fakeDbs.set(name, db);
+  return db;
 }
 
 // The object to assign to globalThis.indexedDB.
