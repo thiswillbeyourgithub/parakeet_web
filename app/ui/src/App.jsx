@@ -5563,7 +5563,7 @@ export default function App() {
               }}
               disabled={isRecording || isRemoteMic}
               className="primary record-button"
-              style={{ background: '#8b5cf6', flex: 1 }}
+              style={{ background: 'var(--accent)', flex: 1 }}
               title={t('remoteMicTooltip') || 'Use your phone as a microphone'}
             >
               {t('remoteMic') || 'Phone Mic'}

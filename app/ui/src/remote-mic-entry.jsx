@@ -1600,7 +1600,7 @@ function RemoteMicSender() {
                     alignItems: 'center', justifyContent: 'center', zIndex: 9999,
                 }}>
                     <div style={{
-                        background: '#1e1e3a', borderRadius: '16px', padding: '1.5rem',
+                        background: '#1c1f26', borderRadius: '16px', padding: '1.5rem',
                         maxWidth: '320px', width: '90%', textAlign: 'center', color: '#e0e0e0',
                     }}>
                         <h3 style={{ marginBottom: '0.75rem', fontSize: '1.1rem' }}>
@@ -1754,7 +1754,7 @@ function RemoteMicSender() {
                     {/* Level bar */}
                     <div style={{
                         margin: '1rem auto', width: '80%', height: '8px',
-                        background: '#2a2a4a', borderRadius: '4px', overflow: 'hidden',
+                        background: '#2a2e37', borderRadius: '4px', overflow: 'hidden',
                     }}>
                         <div style={{
                             width: `${audioLevel}%`, height: '100%',
@@ -1861,7 +1861,7 @@ function RemoteMicSender() {
                     {/* Progress bar */}
                     <div style={{
                         margin: '1rem auto', width: '80%', height: '8px',
-                        background: '#2a2a4a', borderRadius: '4px', overflow: 'hidden',
+                        background: '#2a2e37', borderRadius: '4px', overflow: 'hidden',
                     }}>
                         <div style={{
                             width: `${Math.round(fileProgress * 100)}%`, height: '100%',
@@ -1924,7 +1924,7 @@ function RemoteMicSender() {
                 {logsOpen && (
                     <div style={{
                         marginTop: '0.5rem', background: '#0d0d1a',
-                        border: '1px solid #2a2a4a', borderRadius: '6px',
+                        border: '1px solid #2a2e37', borderRadius: '6px',
                         padding: '0.5rem', maxHeight: '200px', overflowY: 'auto',
                         fontFamily: 'monospace', fontSize: '0.7rem', lineHeight: '1.4',
                     }}>
@@ -1965,7 +1965,7 @@ const styles = {
     },
     sidebar: {
         position: 'fixed', top: 0, right: 0, bottom: 0,
-        width: '280px', background: '#1e1e3a',
+        width: '280px', background: '#1c1f26',
         borderLeft: '1px solid #3a3a5a',
         zIndex: 301, padding: '1.5rem 1rem',
         display: 'flex', flexDirection: 'column', gap: '0',
@@ -1979,7 +1979,7 @@ const styles = {
         fontSize: '0.85rem', cursor: 'pointer', marginBottom: '1.5rem',
     },
     sidebarSection: {
-        borderTop: '1px solid #2a2a4a', paddingTop: '1rem', marginBottom: '1rem',
+        borderTop: '1px solid #2a2e37', paddingTop: '1rem', marginBottom: '1rem',
     },
     sidebarHeading: {
         color: '#9ca3af', fontSize: '0.75rem', textTransform: 'uppercase',
@@ -2002,7 +2002,7 @@ const styles = {
     },
     spinner: {
         width: '40px', height: '40px', margin: '1rem auto',
-        border: '4px solid #2a2a4a', borderTopColor: '#60a5fa',
+        border: '4px solid #2a2e37', borderTopColor: '#60a5fa',
         borderRadius: '50%',
         animation: 'spin 1s linear infinite',
     },

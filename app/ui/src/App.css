@@ -1,24 +1,34 @@
 /* ─── Design tokens ───────────────────────────────────────────────────────── */
+/* House palette shared with the author's other sites (#8a5cf0 violet accent).
+ * Light values live in :root; the dark values are defined ONCE as --d-* and
+ * remapped by the two dark triggers below (OS preference unless the visitor
+ * forced light, or an explicit dark choice), so only tokens change between
+ * themes, never a rule. The data-theme attribute is set before first paint
+ * by /js/theme.js. --on-accent is the text colour on a filled accent button:
+ * white on the deep light-theme violet, near-black on the brighter dark one
+ * (white on #b48bff would be 2.3:1). */
 :root {
-  /* Light theme — refreshed with red accent to match WebSend identity */
-  --bg-page:          #f5f6fb;
+  color-scheme: light;
+
+  --bg-page:          #f7f8fa;
   --bg-card:          #ffffff;
   --bg-card-elevated: #ffffff;
-  --bg-subtle:        #f3f4f9;
+  --bg-subtle:        #f2f3f6;
 
-  --border:           #e5e7eb;
+  --border:           #e4e7ec;
   --border-strong:    #d1d5db;
 
-  --text:             #1a1f36;
-  --text-muted:       #3b4256;
-  --text-subtle:      #6b7280;
+  --text:             #1a1c20;
+  --text-muted:       #41464f;
+  --text-subtle:      #5b616e;
 
-  --accent:           #e63956;
-  --accent-hover:     #d62a48;
-  --accent-soft-bg:   #fff1f4;
-  --accent-soft-text: #b81f3a;
-  --accent-soft-border: #ffd1d9;
-  --accent-glow:      rgba(230, 57, 86, 0.25);
+  --accent:           #8a5cf0;
+  --accent-hover:     #7646e0;
+  --accent-soft-bg:   #f4effe;
+  --accent-soft-text: #6b3fd4;
+  --accent-soft-border: #ddd0fb;
+  --accent-glow:      rgba(138, 92, 240, 0.25);
+  --on-accent:        #ffffff;
 
   --success:          #10b981;
   --success-soft-bg:  #ecfdf5;
@@ -46,53 +56,68 @@
   --shadow-sm:        0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
   --shadow-md:        0 8px 24px rgba(0,0,0,.08);
   --shadow-glow:      0 0 0 1px var(--accent-glow), 0 8px 28px var(--accent-glow);
+  --page-glow:        transparent;
 
   --font:             'Atkinson Hyperlegible Next Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Dark values, applied by the two triggers below. */
+  --d-bg-page:          #14161a;
+  --d-bg-card:          #1c1f26;
+  --d-bg-card-elevated: #232731;
+  --d-bg-subtle:        #1f2229;
+  --d-border:           #2a2e37;
+  --d-border-strong:    #3a3f4b;
+  --d-text:             #e7e9ee;
+  --d-text-muted:       #c3c8d2;
+  --d-text-subtle:      #9aa2b1;
+  --d-accent:           #b48bff;
+  --d-accent-hover:     #c7a6ff;
+  --d-accent-soft-bg:   rgba(180, 139, 255, 0.10);
+  --d-accent-soft-text: #cdb3ff;
+  --d-accent-soft-border: rgba(180, 139, 255, 0.35);
+  --d-accent-glow:      rgba(180, 139, 255, 0.35);
+  --d-on-accent:        #14161a;
+  --d-success-soft-bg:  rgba(16,185,129,.1);
+  --d-success-soft-border: rgba(16,185,129,.3);
+  --d-warning-soft-bg:  rgba(245,158,11,.1);
+  --d-warning-soft-border: rgba(245,158,11,.3);
+  --d-warning-soft-text: #fcd34d;
+  --d-danger-hover:     #f87171;
+  --d-danger-soft-bg:   rgba(239,68,68,.12);
+  --d-info-soft-bg:     rgba(99,102,241,.10);
+  --d-info-soft-border: rgba(99,102,241,.30);
+  --d-info-soft-text:   #a5b4fc;
+  --d-shadow-sm:        0 1px 3px rgba(0,0,0,.5);
+  --d-shadow-md:        0 10px 30px rgba(0,0,0,.5);
+  --d-shadow-glow:      0 0 0 1px var(--accent-glow), 0 10px 36px var(--accent-glow);
+  --d-page-glow:        rgba(180, 139, 255, 0.10);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    /* WebSend-inspired deep-navy palette with red accent */
-    --bg-page:          #0d1124;
-    --bg-card:          #161b34;
-    --bg-card-elevated: #1d2342;
-    --bg-subtle:        #1a1f3a;
-
-    --border:           #2a3057;
-    --border-strong:    #3a4170;
-
-    --text:             #ecedf5;
-    --text-muted:       #c4c8de;
-    --text-subtle:      #8d93b3;
-
-    --accent:           #e63956;
-    --accent-hover:     #ff4d6d;
-    --accent-soft-bg:   rgba(230,57,86,.10);
-    --accent-soft-text: #ff8597;
-    --accent-soft-border: rgba(230,57,86,.35);
-    --accent-glow:      rgba(230, 57, 86, 0.35);
-
-    --success:          #10b981;
-    --success-soft-bg:  rgba(16,185,129,.1);
-    --success-soft-border: rgba(16,185,129,.3);
-
-    --warning:          #f59e0b;
-    --warning-soft-bg:  rgba(245,158,11,.1);
-    --warning-soft-border: rgba(245,158,11,.3);
-    --warning-soft-text: #fcd34d;
-
-    --danger:           #ef4444;
-    --danger-hover:     #f87171;
-    --danger-soft-bg:   rgba(239,68,68,.12);
-
-    --info-soft-bg:     rgba(99,102,241,.10);
-    --info-soft-border: rgba(99,102,241,.30);
-    --info-soft-text:   #a5b4fc;
-
-    --shadow-sm:        0 1px 3px rgba(0,0,0,.5);
-    --shadow-md:        0 10px 30px rgba(0,0,0,.5);
-    --shadow-glow:      0 0 0 1px var(--accent-glow), 0 10px 36px var(--accent-glow);
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg-page: var(--d-bg-page); --bg-card: var(--d-bg-card); --bg-card-elevated: var(--d-bg-card-elevated); --bg-subtle: var(--d-bg-subtle);
+    --border: var(--d-border); --border-strong: var(--d-border-strong);
+    --text: var(--d-text); --text-muted: var(--d-text-muted); --text-subtle: var(--d-text-subtle);
+    --accent: var(--d-accent); --accent-hover: var(--d-accent-hover); --accent-soft-bg: var(--d-accent-soft-bg); --accent-soft-text: var(--d-accent-soft-text); --accent-soft-border: var(--d-accent-soft-border); --accent-glow: var(--d-accent-glow); --on-accent: var(--d-on-accent);
+    --success-soft-bg: var(--d-success-soft-bg); --success-soft-border: var(--d-success-soft-border);
+    --warning-soft-bg: var(--d-warning-soft-bg); --warning-soft-border: var(--d-warning-soft-border); --warning-soft-text: var(--d-warning-soft-text);
+    --danger-hover: var(--d-danger-hover); --danger-soft-bg: var(--d-danger-soft-bg);
+    --info-soft-bg: var(--d-info-soft-bg); --info-soft-border: var(--d-info-soft-border); --info-soft-text: var(--d-info-soft-text);
+    --shadow-sm: var(--d-shadow-sm); --shadow-md: var(--d-shadow-md); --shadow-glow: var(--d-shadow-glow); --page-glow: var(--d-page-glow);
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-page: var(--d-bg-page); --bg-card: var(--d-bg-card); --bg-card-elevated: var(--d-bg-card-elevated); --bg-subtle: var(--d-bg-subtle);
+  --border: var(--d-border); --border-strong: var(--d-border-strong);
+  --text: var(--d-text); --text-muted: var(--d-text-muted); --text-subtle: var(--d-text-subtle);
+  --accent: var(--d-accent); --accent-hover: var(--d-accent-hover); --accent-soft-bg: var(--d-accent-soft-bg); --accent-soft-text: var(--d-accent-soft-text); --accent-soft-border: var(--d-accent-soft-border); --accent-glow: var(--d-accent-glow); --on-accent: var(--d-on-accent);
+  --success-soft-bg: var(--d-success-soft-bg); --success-soft-border: var(--d-success-soft-border);
+  --warning-soft-bg: var(--d-warning-soft-bg); --warning-soft-border: var(--d-warning-soft-border); --warning-soft-text: var(--d-warning-soft-text);
+  --danger-hover: var(--d-danger-hover); --danger-soft-bg: var(--d-danger-soft-bg);
+  --info-soft-bg: var(--d-info-soft-bg); --info-soft-border: var(--d-info-soft-border); --info-soft-text: var(--d-info-soft-text);
+  --shadow-sm: var(--d-shadow-sm); --shadow-md: var(--d-shadow-md); --shadow-glow: var(--d-shadow-glow); --page-glow: var(--d-page-glow);
 }
 
 /* ─── Base ────────────────────────────────────────────────────────────────── */
@@ -115,14 +140,12 @@ button, input, select, textarea {
   font-family: inherit;
 }
 
-@media (prefers-color-scheme: dark) {
-  body {
-    background:
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(230,57,86,0.12), transparent 60%),
-      radial-gradient(ellipse 60% 40% at 90% 110%, rgba(99,102,241,0.10), transparent 60%),
-      var(--bg-page);
-    background-attachment: fixed;
-  }
+/* Soft accent glow at the top of the page, transparent in the light theme. */
+body {
+  background:
+    radial-gradient(ellipse 80% 50% at 50% -10%, var(--page-glow), transparent 60%),
+    var(--bg-page);
+  background-attachment: fixed;
 }
 
 /* ─── App shell ───────────────────────────────────────────────────────────── */
@@ -553,7 +576,7 @@ button, input, select, textarea {
 button.primary {
   padding: 0.4rem 0.9rem;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   border: none;
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -584,7 +607,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
   display: inline-block;
   padding: 0.95rem 1.5rem;
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
   border: none;
   border-radius: var(--radius-lg);
   cursor: pointer;
@@ -906,7 +929,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .info-help-button:hover {
   background: var(--accent);
   border-color: var(--accent);
-  color: white;
+  color: var(--on-accent);
 }
 
 .info-help-text {
@@ -985,7 +1008,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .display-mode-button.active {
   background: var(--accent);
-  color: white;
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 
@@ -1054,7 +1077,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .btn--primary {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: 0 4px 14px var(--accent-glow);
 }
 .btn--primary:hover:not(:disabled) {
@@ -1402,7 +1425,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
   margin-top: 0;
   text-align: center;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--accent);
   font-weight: 600;
 }
@@ -1410,7 +1433,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
 .settings-section > .setting-row--med-mode > button.med-mode-button:hover:not(:disabled) {
   background: var(--accent-hover);
   border-color: var(--accent-hover);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .setting-row--med-mode .setting-hint {
@@ -1460,7 +1483,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
   top: 1px;
   width: 5px;
   height: 10px;
-  border: solid #fff;
+  border: solid var(--on-accent);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
 }
@@ -1470,7 +1493,7 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
   position: absolute;
   inset: 3px;
   border-radius: 50%;
-  background: #fff;
+  background: var(--on-accent);
 }
 
 .settings-sidebar input[type="checkbox"]:focus-visible,
