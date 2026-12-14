@@ -173,9 +173,29 @@ body {
   gap: 0.5rem;
 }
 
-.app-header__title-row h2 {
+/* Name, then "v<version> · by Olivier Cornelis" on the same line, wrapping
+   under it on narrow screens. Takes the free width so the buttons stay right. */
+.app-header__name {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.6rem;
+}
+
+.app-header__title-row h2 {
   margin: 0;
+}
+
+.app-byline {
+  font-size: 0.8rem;
+  color: var(--text-subtle);
+}
+
+.app-byline a {
+  color: inherit;
+  white-space: nowrap;
 }
 
 /* Status line. Lives under the capture buttons (or under Load Model before the

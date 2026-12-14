@@ -4953,7 +4953,13 @@ export default function App() {
       <div className="app-header">
         <div className="app-header__title-row">
           <img src="/favicon.svg" alt="" aria-hidden="true" className="app-logo" />
-          <h2>ParakeetWeb</h2>
+          <div className="app-header__name">
+            <h2>ParakeetWeb</h2>
+            <span className="app-byline">
+              <span data-app-version>v{VERSION}</span> · {t('byAuthor')}{' '}
+              <a href="https://olicorne.org" target="_blank" rel="noopener noreferrer">Olivier Cornelis</a>
+            </span>
+          </div>
           {/* Click handled by public/js/theme.js (data-theme-toggle), which
               owns the theme so it can be set before Preact paints. */}
           <button
