@@ -21,6 +21,11 @@
       :root[data-theme="dark"] body { background: #14161a; color: #e7e9ee; }
     </style>
 
+    <!-- Sets data-theme before the first paint: must stay a classic sync
+         script in <head>. SRI is hand-pinned (test/unit/pinned-sri.test.mjs
+         fails if it drifts from public/js/theme.js). -->
+    <script src="/js/theme.js" integrity="sha384-nHddFIcxtTVdy4bF3oYambTg2PlME/ViluvcY2PDlWfND0ErZKeKjZMzn2rTH0l6" crossorigin="anonymous"></script>
+
     <!-- Eruda mobile devtools: only loaded when ?debug=1 is in the URL.
          Previously auto-loaded on every Android/iOS visit, which shipped
          ~200 KB of devtools UI to every mobile user and grew the post-XSS

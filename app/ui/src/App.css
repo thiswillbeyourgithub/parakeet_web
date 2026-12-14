@@ -236,6 +236,12 @@ body {
   background: var(--border);
 }
 
+/* Day / night button: shows the theme a click switches TO (moon by day,
+   sun by night). data-theme is always set by public/js/theme.js. */
+.theme-toggle .theme-sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .theme-sun { display: block; }
+:root[data-theme="dark"] .theme-toggle .theme-moon { display: none; }
+
 /* ─── Info panel ─────────────────────────────────────────────────────────── */
 .info-section {
   margin-bottom: 1.5rem;

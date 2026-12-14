@@ -4954,6 +4954,23 @@ export default function App() {
         <div className="app-header__title-row">
           <img src="/favicon.svg" alt="" aria-hidden="true" className="app-logo" />
           <h2>ParakeetWeb</h2>
+          {/* Click handled by public/js/theme.js (data-theme-toggle), which
+              owns the theme so it can be set before Preact paints. */}
+          <button
+            type="button"
+            className="settings-toggle theme-toggle"
+            data-theme-toggle
+            aria-label={t('toggleTheme')}
+            title={t('toggleTheme')}
+          >
+            <svg className="theme-sun" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <circle cx="12" cy="12" r="4.5" />
+              <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+            <svg className="theme-moon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+              <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />
+            </svg>
+          </button>
           <button
             className="settings-toggle"
             onClick={() => setShowSettings(!showSettings)}
