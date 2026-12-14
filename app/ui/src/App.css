@@ -228,8 +228,11 @@ body {
   flex-shrink: 0;
 }
 
-/* ─── Settings toggle button ─────────────────────────────────────────────── */
-.settings-toggle {
+/* ─── Round header buttons (settings, day/night) ─────────────────────────── */
+/* Separate classes on purpose: tests and scripts target .settings-toggle
+   as "the settings button", so the theme button must not carry it. */
+.settings-toggle,
+.theme-toggle {
   width: 52px;
   height: 52px;
   border-radius: var(--radius-full);
@@ -246,13 +249,15 @@ body {
   flex-shrink: 0;
 }
 
-.settings-toggle:hover {
+.settings-toggle:hover,
+.theme-toggle:hover {
   background: var(--bg-subtle);
   border-color: var(--border-strong);
   transform: scale(1.05);
 }
 
-.settings-toggle:active {
+.settings-toggle:active,
+.theme-toggle:active {
   background: var(--border);
 }
 

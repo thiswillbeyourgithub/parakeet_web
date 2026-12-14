@@ -4984,7 +4984,7 @@ export default function App() {
               owns the theme so it can be set before Preact paints. */}
           <button
             type="button"
-            className="settings-toggle theme-toggle"
+            className="theme-toggle"
             data-theme-toggle
             aria-label={t('toggleTheme')}
             title={t('toggleTheme')}
