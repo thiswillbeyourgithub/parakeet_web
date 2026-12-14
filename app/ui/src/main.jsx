@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.jsx';
+import './lib/tour.js'; // guided-tour engine (window.Tour), steps in lib/tourSteps.js
 import { I18nProvider } from './i18n.jsx';
 import { CONFIG } from './config.js';
 

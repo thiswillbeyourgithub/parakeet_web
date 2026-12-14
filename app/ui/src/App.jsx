@@ -100,6 +100,7 @@ const DIAR_PALETTE_SIZE = 8;
 import { requestPersistentStorage } from './lib/persistStorage.js';
 import { startUpdateCheck } from './lib/updateCheck.js';
 import { trackEvent, durationBucket } from './lib/track.js';
+import { maybeAutoStartTour, startTour } from './lib/tourSteps.js';
 
 // Dictation device support (Philips SpeechMike etc.) via WebHID.
 // Conditionally imported so the feature can be fully disabled via env var.
@@ -4932,6 +4933,17 @@ export default function App() {
     </p>
   );
 
+  // Guided tour (lib/tourSteps.js): first visit or ?tour=1, but only once the
+  // settings are loaded and no dialog is up (first-boot warnings, the "what's
+  // new" popup...), so the tour never stacks over one. Re-checked when the
+  // last dialog closes; startTour marks it seen, so it runs at most once.
+  const dialogOpen = !!(showLowRamConfirm || (slowBrowser && !slowBrowserDismissed) || fatalModelError
+    || (handheldDevice && !handheldDismissed) || remoteMicHandheldWarn || showAbout || changelogView
+    || showDictCommands || showSettings || remoteMicModal);
+  useEffect(() => {
+    if (settingsLoaded && !dialogOpen) maybeAutoStartTour(t);
+  }, [settingsLoaded, dialogOpen]);
+
   return (
     <div className="app">
       {staleVersion && (
@@ -4999,6 +5011,7 @@ export default function App() {
           </button>
           <button
             className="settings-toggle"
+            data-tour="settings"
             onClick={() => setShowSettings(!showSettings)}
             aria-label={t('toggleSettings')}
             title={showSettings ? t('hideSettings') : t('showSettings')}
@@ -5118,6 +5131,13 @@ export default function App() {
             <button type="button" className="link-button" data-testid="about-release-notes"
               onClick={() => { setShowAbout(false); setChangelogView({ versions: CHANGELOG_VERSIONS, all: true }); }}>
               v{VERSION}
+            </button>
+          </p>
+          <p style={{ fontSize: '0.85rem', marginTop: '0.5rem', marginBottom: 0 }}>
+            <strong>{t('tourTitle')}:</strong>{' '}
+            <button type="button" className="link-button" data-testid="about-tour"
+              onClick={() => { setShowAbout(false); startTour(t); }}>
+              {t('tourReplay')}
             </button>
           </p>
           <p style={{ fontSize: '0.85rem', marginTop: '0.5rem', marginBottom: 0 }}>
@@ -5464,6 +5484,7 @@ export default function App() {
             className="primary"
             style={{ marginBottom: '1rem', width: '100%' }}
             data-umami-event="load_model_button"
+            data-tour="load-model"
           >
             {t('loadModel')}
           </button>
@@ -5515,6 +5536,7 @@ export default function App() {
             flex: 1
           }}
           data-umami-event="upload_file_button"
+          data-tour="upload"
           title={t('sendMp3Hint')}
         >
           {t('sendMp3')}
@@ -5568,6 +5590,7 @@ export default function App() {
                   flex: 1
                 }}
                 data-umami-event="record_button"
+                data-tour="record"
               >
                 {recordingCountdown !== null ? `${t('getReady')} (${recordingCountdown})` : t('recordAudio')}
               </button>
@@ -5591,6 +5614,7 @@ export default function App() {
                 flex: 1
               }}
               data-umami-event="record_button"
+              data-tour="record"
             >
               {recordingCountdown !== null ? `${t('getReady')} (${recordingCountdown})` : t('recordAudio')}
             </button>
@@ -6217,6 +6241,7 @@ export default function App() {
       <div style={{ textAlign: 'center', marginTop: dictationRegexRules.length > 0 ? '0.5rem' : '2rem', paddingBottom: '1rem' }}>
         <button
           onClick={() => setShowAbout(true)}
+          data-tour="about"
           style={{ background: 'none', border: 'none', color: 'var(--text-subtle)', cursor: 'pointer', fontSize: '0.85rem', textDecoration: 'underline' }}
         >
           {t('about')}

@@ -1855,3 +1855,50 @@ html.gpu-run *::after {
   font-size: 0.75rem;
   margin-bottom: 0.15rem;
 }
+
+/* Guided tour (lib/tour.js, steps in lib/tourSteps.js): ring + dimmed page,
+   click shields, caption bubble. Above the modals (2000-2100) and the settings
+   drawer, below the global error banner (main.jsx, max z-index). */
+.tour-ring {
+  position: fixed;
+  z-index: 9000;
+  pointer-events: none;
+  border: 3px solid var(--accent);
+  border-radius: 12px;
+  box-shadow: 0 0 0 200vmax rgb(0 0 0 / 0.55);
+  transition: left 0.25s ease, top 0.25s ease, width 0.25s ease, height 0.25s ease;
+}
+.tour-ring.tour-ring-empty { border-width: 0; }
+.tour-shield { position: fixed; z-index: 9001; }
+.tour-bubble {
+  position: fixed;
+  z-index: 9002;
+  width: min(360px, calc(100vw - 16px));
+  box-sizing: border-box;
+  padding: 14px 16px 12px;
+  background: var(--bg-card);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.3);
+}
+.tour-text { margin: 0 0 12px; line-height: 1.45; }
+.tour-bar { display: flex; align-items: center; gap: 8px; }
+.tour-count { margin-right: auto; color: var(--text-muted); font-size: 0.85rem; }
+.tour-bubble .tour-btn {
+  width: auto;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.tour-bubble .tour-btn:disabled { opacity: 0.45; cursor: default; }
+.tour-bubble .tour-next { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+@media (prefers-reduced-motion: reduce) {
+  .tour-ring { transition: none; }
+}
