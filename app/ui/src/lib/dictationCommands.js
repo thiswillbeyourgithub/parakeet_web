@@ -34,6 +34,7 @@ const ABBREV = 'dictCmdGroupAbbreviations';
 export const DICTATION_COMMANDS = [
   { group: LAYOUT, target: '↵', targetKey: 'dictCmdNewline', expect: '\n', forms: ['retour à la ligne', 'à la ligne', 'aller à la ligne', 'saute une ligne'] },
   { group: LAYOUT, target: '↵↵', targetKey: 'dictCmdBlankLine', expect: '\n\n', forms: ['saut de ligne'] },
+  { group: LAYOUT, target: '.↵↵', targetKey: 'dictCmdNewParagraph', expect: '.\n\n', forms: ['paragraphe suivant'] },
   { group: LAYOUT, target: '- ', targetKey: 'dictCmdListDash', expect: '-', forms: ['nouveau tiret'] },
   { group: PUNCT, target: ',', expect: ',', forms: ['virgule'] },
   { group: PUNCT, target: '.', expect: '.', forms: ['point', 'point final'] },

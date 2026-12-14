@@ -112,7 +112,7 @@ Parakeet Web inclut un **mode dictée expérimental** qui post-traite les transc
 
 Les règles regex sont la liste de dictée (`rules/dictation_rules.csv`) de [UltiMed-ASR-FR-v2-regex-fixes](https://github.com/UltiMed-Org/UltiMed-ASR-FR-v2-regex-fixes), qui suit sa branche `main` pour que chaque démarrage du conteneur récupère les dernières règles. Elles viennent du [dépôt murmure-regex](https://framagit.org/interhop/murmure-regex) de l'association à but non lucratif [interhop.org](https://interhop.org/), écrit à l'origine pour le logiciel [Murmure](https://github.com/Kieirra/murmure), que ce dépôt remplace. Le CSV est téléchargé au démarrage du conteneur.
 
-Les règles sont en français et couvrent la ponctuation et la mise en page dictées (virgule, à la ligne, parenthèses, guillemets) et les constantes et unités (`tension 120 80` devient `TA : 120/80`). Les corrections de médicaments et de termes médicaux sont une étape à part (les règles de correction du même dépôt).
+Les règles sont en français et couvrent la ponctuation et la mise en page dictées (virgule, à la ligne, paragraphe suivant, parenthèses, guillemets) et les constantes et unités (`tension 120 80` devient `TA : 120/80`). Les corrections de médicaments et de termes médicaux sont une étape à part (les règles de correction du même dépôt).
 
 Cette fonctionnalité est très précoce et s'améliorera rapidement.
 

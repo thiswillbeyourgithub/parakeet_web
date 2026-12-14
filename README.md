@@ -112,7 +112,7 @@ Parakeet Web includes an **experimental dictation mode** that post-processes tra
 
 The regex rules are the dictation list (`rules/dictation_rules.csv`) of [UltiMed-ASR-FR-v2-regex-fixes](https://github.com/UltiMed-Org/UltiMed-ASR-FR-v2-regex-fixes), tracking its `main` branch so every container start gets the latest rules. They come from the [murmure-regex repository](https://framagit.org/interhop/murmure-regex) of the non-profit [interhop.org](https://interhop.org/), originally written for the [Murmure](https://github.com/Kieirra/murmure) software, which that repository supersedes. The CSV is downloaded on container startup.
 
-The rules are in French and cover spoken punctuation and layout (comma, new line, parentheses, quotes) and vital signs and units (`tension 120 80` becomes `TA : 120/80`). Drug and medical term corrections are a separate step (the fix rules of the same repository).
+The rules are in French and cover spoken punctuation and layout (comma, new line, new paragraph, parentheses, quotes) and vital signs and units (`tension 120 80` becomes `TA : 120/80`). Drug and medical term corrections are a separate step (the fix rules of the same repository).
 
 This feature is very early and will improve rapidly.
 
