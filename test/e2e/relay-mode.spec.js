@@ -12,7 +12,7 @@
 // Built with Claude Code.
 
 import { test, expect } from '@playwright/test';
-import { expandSettingsSection } from './seed.mjs';
+import { expandSettingsSection, readSetting } from './seed.mjs';
 import { routeNoLocalMirror } from './routes.mjs';
 
 const HF_RE = /^https:\/\/([^/]*\.)?huggingface\.co\//;
@@ -38,6 +38,10 @@ async function loadAndRecord(page, { modelSource, relayMode }) {
   await select.selectOption(relayMode);
   if (relayMode !== 'auto') {
     // Persisted: a reload keeps the pick (the section's open state persists too).
+    // The save is an async IDB write issued from an effect after the render,
+    // so wait for it to land: a reload right after selectOption (17 ms in a
+    // failing trace) aborts the uncommitted write and the page boots on 'auto'.
+    await expect.poll(() => readSetting(page, 'relayMode')).toBe(relayMode);
     await page.reload();
     await page.locator('.settings-toggle').click();
     await expandSettingsSection(page, 'Debug');
