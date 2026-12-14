@@ -14,7 +14,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  compareVersions, releasesToShow, sortVersionsDesc, parseInline, parseChangelogMd,
+  compareVersions, releasesToShow, releasedVersions, sortVersionsDesc, parseInline, parseChangelogMd,
 } from '../../app/ui/src/lib/changelog.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -43,6 +43,14 @@ test('releasesToShow shows nothing to a first visit, a same-version reload or a 
   assert.deepEqual(releasesToShow(v, '14.0.0', '13.0.0'), []);
   // A corrupt stored value must not throw during boot.
   assert.deepEqual(releasesToShow(v, 'garbage', '13.0.0'), []);
+});
+
+test('releasedVersions hides notes written ahead of the version bump', () => {
+  // 13.4.1 notes committed while the build is still 13.4.0: the full history
+  // (About dialog, "Show all") must not list them yet.
+  const v = ['13.4.1', '12.0.0', '13.4.0', '13.3.0'];
+  assert.deepEqual(releasedVersions(v, '13.4.0'), ['13.4.0', '13.3.0', '12.0.0']);
+  assert.deepEqual(releasedVersions(v, '13.4.1'), ['13.4.1', '13.4.0', '13.3.0', '12.0.0']);
 });
 
 test('sortVersionsDesc', () => {

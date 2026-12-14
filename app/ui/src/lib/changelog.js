@@ -36,9 +36,15 @@ export function compareVersions(a, b) {
 export function releasesToShow(versions, storedVersion, currentVersion) {
   if (!storedVersion || !VERSION_RE.test(storedVersion)) return [];
   if (compareVersions(storedVersion, currentVersion) >= 0) return [];
-  return sortVersionsDesc(versions.filter(
-    (v) => compareVersions(v, storedVersion) > 0 && compareVersions(v, currentVersion) <= 0,
-  ));
+  return releasedVersions(versions, currentVersion).filter((v) => compareVersions(v, storedVersion) > 0);
+}
+
+// Every version up to and including `currentVersion`, newest first: the full
+// history the About dialog and "Show all" list. Notes for a version newer
+// than the running build (written ahead of the version bump) are not released
+// yet and stay hidden.
+export function releasedVersions(versions, currentVersion) {
+  return sortVersionsDesc(versions.filter((v) => compareVersions(v, currentVersion) <= 0));
 }
 
 export function sortVersionsDesc(versions) {

@@ -27,7 +27,7 @@ import { workerReady } from './lib/workerInit.js';
 import DictationCommandsModal from './components/DictationCommandsModal.jsx';
 import ChangelogModal from './components/ChangelogModal.jsx';
 import { CHANGELOG_VERSIONS } from './lib/changelogSource.js';
-import { releasesToShow } from './lib/changelog.js';
+import { releasesToShow, releasedVersions } from './lib/changelog.js';
 import DecodeDebugView from './components/DecodeDebugView.jsx';
 import { CONFIG } from './config.js';
 import { openIdb, idbGet, idbPut, idbDelete, idbClear, idbDeleteDatabase } from '../../src/idb.js';
@@ -343,6 +343,9 @@ function stripSettingsResetFromUrl() {
 
 // Injected by Vite from app/package.json — no need to manually sync
 const VERSION = __APP_VERSION__;
+// Full release history (About dialog, "Show all"): notes for a version newer
+// than this build are hidden until the bump.
+const RELEASED_VERSIONS = releasedVersions(CHANGELOG_VERSIONS, VERSION);
 // Injected by Vite from git at build time (short sha, `-dirty` when the tree was
 // not clean, 'unknown' when git was unavailable). Reports carry it alongside the
 // version because several pushes share one version number, so a report stamped
@@ -5129,7 +5132,7 @@ export default function App() {
           <p style={{ fontSize: '0.85rem', marginTop: '0.5rem', marginBottom: 0 }}>
             <strong>{t('releaseNotes')}:</strong>{' '}
             <button type="button" className="link-button" data-testid="about-release-notes"
-              onClick={() => { setShowAbout(false); setChangelogView({ versions: CHANGELOG_VERSIONS, all: true }); }}>
+              onClick={() => { setShowAbout(false); setChangelogView({ versions: RELEASED_VERSIONS, all: true }); }}>
               v{VERSION}
             </button>
           </p>
@@ -5167,7 +5170,7 @@ export default function App() {
           versions={changelogView.versions}
           title={changelogView.all ? t('releaseNotes') : t('whatsNewTitle')}
           onClose={() => setChangelogView(null)}
-          onShowAll={changelogView.all ? null : () => setChangelogView({ versions: CHANGELOG_VERSIONS, all: true })}
+          onShowAll={changelogView.all ? null : () => setChangelogView({ versions: RELEASED_VERSIONS, all: true })}
         />
       )}
 
