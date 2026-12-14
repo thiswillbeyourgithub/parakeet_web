@@ -1202,6 +1202,14 @@ button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
   color: var(--success);
 }
 
+/* Stale-tab notice: text then its Reload button, wrapping on phones. */
+.banner--update > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
 /* ─── Modal / overlay component ──────────────────────────────────────────── */
 .modal-overlay {
   position: fixed;

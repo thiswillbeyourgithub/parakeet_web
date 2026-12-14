@@ -98,6 +98,7 @@ import { numberWordsToDigits, numberWordsToDigitsInWords } from './lib/numberWor
 // in App.css); speaker labels cycle through it.
 const DIAR_PALETTE_SIZE = 8;
 import { requestPersistentStorage } from './lib/persistStorage.js';
+import { startUpdateCheck } from './lib/updateCheck.js';
 
 // Dictation device support (Philips SpeechMike etc.) via WebHID.
 // Conditionally imported so the feature can be fully disabled via env var.
@@ -1232,6 +1233,11 @@ export default function App() {
   const [persistTranscripts, setPersistTranscripts] = useState(false);
   // About modal visibility
   const [showAbout, setShowAbout] = useState(false);
+  // Version the server now serves, once it differs from this page's build
+  // (lib/updateCheck.js). Only offers a Reload button: never reloads by
+  // itself, a recording or transcription may be running.
+  const [staleVersion, setStaleVersion] = useState(null);
+  useEffect(() => startUpdateCheck({ local: VERSION, onStale: setStaleVersion }), []);
   // Release notes popup: null (closed), or { versions, all }. Opened once on
   // the first boot after an upgrade with the releases since the stored
   // version, or from the About dialog with the whole history.
@@ -4922,6 +4928,14 @@ export default function App() {
 
   return (
     <div className="app">
+      {staleVersion && (
+        <Banner tone="info" className="banner--update">
+          {t('updateAvailable', { version: staleVersion })}{' '}
+          <button type="button" className="primary" data-umami-event="reload_for_update" onClick={() => location.reload()}>
+            {t('updateReload')}
+          </button>
+        </Banner>
+      )}
       {devBannerVisible && (
         <Banner tone="danger" style={{ fontWeight: 'bold', textAlign: 'center', marginBottom: '1rem' }}>
           {(() => {

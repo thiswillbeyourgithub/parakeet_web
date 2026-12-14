@@ -72,7 +72,20 @@ const preactAliases = [
   { find: /^preact\/jsx-runtime$/, replacement: preactJsxRt },
 ];
 
+// /version.json: the version this build is, read by src/lib/updateCheck.js in
+// tabs still running an older build (fetched with no-store, so it is always
+// the server's current answer).
+function versionJson() {
+  return {
+    name: 'parakeet-version-json',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version: parentPkg.version }) + '\n' });
+    },
+  };
+}
+
 export default defineConfig({
+  plugins: [versionJson()],
   esbuild: {
     jsx: 'automatic',
     jsxImportSource: 'preact',
