@@ -99,6 +99,7 @@ import { numberWordsToDigits, numberWordsToDigitsInWords } from './lib/numberWor
 const DIAR_PALETTE_SIZE = 8;
 import { requestPersistentStorage } from './lib/persistStorage.js';
 import { startUpdateCheck } from './lib/updateCheck.js';
+import { trackEvent, durationBucket } from './lib/track.js';
 
 // Dictation device support (Philips SpeechMike etc.) via WebHID.
 // Conditionally imported so the feature can be fully disabled via env var.
@@ -2612,6 +2613,10 @@ export default function App() {
         decoderQuant: modelUrls.quantisation?.decoder || null,
         servedFrom: loadedFrom,
       });
+      trackEvent('model_loaded', {
+        backend: modelUrls.resolvedBackend || backend,
+        encoder: modelUrls.quantisation?.encoder || 'unknown',
+      });
       console.log(`[App] Loaded ${repoId} on ${modelUrls.resolvedBackend || backend} `
         + `(encoder ${modelUrls.quantisation?.encoder}, from `
         + `${{ local: '/models', relay: 'HuggingFace via the /models relay' }[loadedFrom] ?? 'HuggingFace'})`);
@@ -3580,6 +3585,7 @@ export default function App() {
       setProgressPct(null);
       setProgressText('');
       console.log(`[Transcribe] Transcription completed successfully`);
+      if (!benchmark) trackEvent('transcription_done', { length: durationBucket(audioDuration) });
 
       // Total wall time for the entire audio. When a wide beam was used, also
       // report the estimated single-beam (greedy) time so the cost of the beam
