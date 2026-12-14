@@ -56,3 +56,17 @@ test('applyDictationRules trims and capitalizes each line', () => {
   assert.equal(applyDictationRules('bonjour à la ligne au revoir', rules), 'Bonjour\nAu revoir');
   assert.equal(applyDictationRules('', rules), '');
 });
+
+test('"paragraphe suivant" ends the sentence and the next paragraph gets its capital', () => {
+  // Copy of UltiMed's rule fa70465d-0cc8 (rules/dictation_rules.csv): its
+  // lookbehinds need JS lookbehind support, and the capital comes from the
+  // per-line capitalization above, not from the rule.
+  const rules = parseDictationCsv(
+    'id,remplacement,regex\n'
+    + 'fa70465d-0cc8,.\\n\\n,"(?i)[.,?!;:\\s]*(?<!\\ble\\s)(?<!\\bles\\s)(?<!\\bau\\s)(?<!\\baux\\s)(?<!\\bdu\\s)(?<!\\bdes\\s)(?<!\\bun\\s)(?<!\\bce\\s)(?<!\\bces\\s)\\bparagraphes?\\s+suivants?\\b[.,?!;:\\s]*"\n',
+    'src');
+  assert.equal(rules.length, 1);
+  assert.equal(applyDictationRules('fin paragraphe suivant début', rules), 'Fin.\n\nDébut');
+  assert.equal(applyDictationRules('fin. Paragraphe suivant. début', rules), 'Fin.\n\nDébut');
+  assert.equal(applyDictationRules('voir le paragraphe suivant', rules), 'Voir le paragraphe suivant');
+});
