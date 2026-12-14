@@ -10,8 +10,14 @@
 // Built with Claude Code.
 
 import { defineConfig, devices } from '@playwright/test';
+import { holdRunLockForThisRun } from './run-lock.mjs';
 
 const PORT = 4178;
+
+// Refuse a second concurrent run in this checkout: it would wipe this run's
+// test-results/ (see run-lock.mjs). Must happen here, at config load, because
+// Playwright deletes the output dir before globalSetup or the webServer start.
+holdRunLockForThisRun(new URL('./.cache/e2e-run.lock', import.meta.url).pathname);
 
 export default defineConfig({
   testDir: '.',
