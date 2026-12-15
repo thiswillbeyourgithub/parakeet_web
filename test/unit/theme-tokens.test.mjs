@@ -85,4 +85,19 @@ describe('design tokens', () => {
       assert.ok(DARK_ONLY.has(token), `${token} must have a dark-mode override`);
     }
   });
+
+  test('dark keeps the light #8a5cf0 accent and white text on it', () => {
+    // House rule since 2026-12-14: one violet in both themes, the old paler
+    // #b48bff read as pink at night. :root is the single source of the accent,
+    // its hover and glow, and --on-accent; neither dark trigger may remap them.
+    assert.match(css, /--accent:\s*#8a5cf0;/);
+    assert.match(css, /--on-accent:\s*#ffffff;/);
+    const at = css.indexOf(':root[data-theme="dark"] {');
+    assert.ok(at >= 0 && darkBlock, 'both dark triggers must exist');
+    const explicitDark = css.slice(at);
+    for (const block of [darkBlock, explicitDark.slice(0, explicitDark.indexOf('}'))]) {
+      assert.doesNotMatch(block, /--(accent|accent-hover|accent-glow|on-accent)\s*:/);
+    }
+    assert.ok(!css.includes('--d-accent:') && !/b48bff/i.test(css), 'the pale dark accent is back');
+  });
 });

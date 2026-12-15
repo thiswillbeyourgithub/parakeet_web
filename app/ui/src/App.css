@@ -4,9 +4,12 @@
  * remapped by the two dark triggers below (OS preference unless the visitor
  * forced light, or an explicit dark choice), so only tokens change between
  * themes, never a rule. The data-theme attribute is set before first paint
- * by /js/theme.js. --on-accent is the text colour on a filled accent button:
- * white on the deep light-theme violet, near-black on the brighter dark one
- * (white on #b48bff would be 2.3:1). */
+ * by /js/theme.js. The accent (#8a5cf0, the same violet in both themes: a
+ * paler one reads as pink at night), its hover, glow and --on-accent (white
+ * text on a filled accent button) are NOT remapped, :root is their single
+ * source. Dark only re-tints the soft accent surfaces, from that same violet
+ * at low alpha, because the light ones are near-white panels; their text is
+ * the neutral dark --text so it stays readable on them. */
 :root {
   color-scheme: light;
 
@@ -70,13 +73,9 @@
   --d-text:             #e7e9ee;
   --d-text-muted:       #c3c8d2;
   --d-text-subtle:      #9aa2b1;
-  --d-accent:           #b48bff;
-  --d-accent-hover:     #c7a6ff;
-  --d-accent-soft-bg:   rgba(180, 139, 255, 0.10);
-  --d-accent-soft-text: #cdb3ff;
-  --d-accent-soft-border: rgba(180, 139, 255, 0.35);
-  --d-accent-glow:      rgba(180, 139, 255, 0.35);
-  --d-on-accent:        #14161a;
+  --d-accent-soft-bg:   rgba(138, 92, 240, 0.12);
+  --d-accent-soft-text: #e7e9ee;
+  --d-accent-soft-border: rgba(138, 92, 240, 0.40);
   --d-success-soft-bg:  rgba(16,185,129,.1);
   --d-success-soft-border: rgba(16,185,129,.3);
   --d-warning-soft-bg:  rgba(245,158,11,.1);
@@ -90,7 +89,7 @@
   --d-shadow-sm:        0 1px 3px rgba(0,0,0,.5);
   --d-shadow-md:        0 10px 30px rgba(0,0,0,.5);
   --d-shadow-glow:      0 0 0 1px var(--accent-glow), 0 10px 36px var(--accent-glow);
-  --d-page-glow:        rgba(180, 139, 255, 0.10);
+  --d-page-glow:        rgba(138, 92, 240, 0.10);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -99,7 +98,7 @@
     --bg-page: var(--d-bg-page); --bg-card: var(--d-bg-card); --bg-card-elevated: var(--d-bg-card-elevated); --bg-subtle: var(--d-bg-subtle);
     --border: var(--d-border); --border-strong: var(--d-border-strong);
     --text: var(--d-text); --text-muted: var(--d-text-muted); --text-subtle: var(--d-text-subtle);
-    --accent: var(--d-accent); --accent-hover: var(--d-accent-hover); --accent-soft-bg: var(--d-accent-soft-bg); --accent-soft-text: var(--d-accent-soft-text); --accent-soft-border: var(--d-accent-soft-border); --accent-glow: var(--d-accent-glow); --on-accent: var(--d-on-accent);
+    --accent-soft-bg: var(--d-accent-soft-bg); --accent-soft-text: var(--d-accent-soft-text); --accent-soft-border: var(--d-accent-soft-border);
     --success-soft-bg: var(--d-success-soft-bg); --success-soft-border: var(--d-success-soft-border);
     --warning-soft-bg: var(--d-warning-soft-bg); --warning-soft-border: var(--d-warning-soft-border); --warning-soft-text: var(--d-warning-soft-text);
     --danger-hover: var(--d-danger-hover); --danger-soft-bg: var(--d-danger-soft-bg);
@@ -112,7 +111,7 @@
   --bg-page: var(--d-bg-page); --bg-card: var(--d-bg-card); --bg-card-elevated: var(--d-bg-card-elevated); --bg-subtle: var(--d-bg-subtle);
   --border: var(--d-border); --border-strong: var(--d-border-strong);
   --text: var(--d-text); --text-muted: var(--d-text-muted); --text-subtle: var(--d-text-subtle);
-  --accent: var(--d-accent); --accent-hover: var(--d-accent-hover); --accent-soft-bg: var(--d-accent-soft-bg); --accent-soft-text: var(--d-accent-soft-text); --accent-soft-border: var(--d-accent-soft-border); --accent-glow: var(--d-accent-glow); --on-accent: var(--d-on-accent);
+  --accent-soft-bg: var(--d-accent-soft-bg); --accent-soft-text: var(--d-accent-soft-text); --accent-soft-border: var(--d-accent-soft-border);
   --success-soft-bg: var(--d-success-soft-bg); --success-soft-border: var(--d-success-soft-border);
   --warning-soft-bg: var(--d-warning-soft-bg); --warning-soft-border: var(--d-warning-soft-border); --warning-soft-text: var(--d-warning-soft-text);
   --danger-hover: var(--d-danger-hover); --danger-soft-bg: var(--d-danger-soft-bg);
