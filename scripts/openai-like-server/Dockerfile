@@ -25,7 +25,7 @@
 # Debian (glibc), NOT alpine: onnxruntime-node ships prebuilt glibc binaries and
 # has no musl build, so an alpine base would make PARAKEET_ORT=node|cuda
 # impossible. The WASM backend works on either.
-ARG RUNTIME_BASE=node:22-bookworm-slim@sha256:6c74791e557ce11fc957704f6d4fe134a7bc8d6f5ca4403205b2966bd488f6b3
+ARG RUNTIME_BASE=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
 
 # ── Stage 1: npm dependencies ────────────────────────────────────────────────
 # Only ONE dependency exists (onnxruntime-node), and only the native backends
