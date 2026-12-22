@@ -1,12 +1,18 @@
 export const MIME_TYPE_JAVASCRIPT = "text/javascript";
 export const MIME_TYPE_WASM = "application/wasm";
-export const CORE_VERSION = "0.12.9";
-export const CORE_URL = `https://unpkg.com/@ffmpeg/core@${CORE_VERSION}/dist/umd/ffmpeg-core.js`;
+export const CORE_VERSION = "0.13.0";
+export const CORE_URL = `https://cdn.jsdelivr.net/npm/@ffmpeg/core@${CORE_VERSION}/dist/umd/ffmpeg-core.js`;
+export const CORE_JSPI_URL = CORE_URL.replace(/\.js$/, "-jspi.js");
+export const CORE_MT_URL = CORE_URL.replace("@ffmpeg/core@", "@ffmpeg/core-mt@");
 export var FFMessageType;
 (function (FFMessageType) {
     FFMessageType["LOAD"] = "LOAD";
     FFMessageType["EXEC"] = "EXEC";
     FFMessageType["FFPROBE"] = "FFPROBE";
+    FFMessageType["OPEN"] = "OPEN";
+    FFMessageType["READ"] = "READ";
+    FFMessageType["WRITE"] = "WRITE";
+    FFMessageType["CLOSE"] = "CLOSE";
     FFMessageType["WRITE_FILE"] = "WRITE_FILE";
     FFMessageType["READ_FILE"] = "READ_FILE";
     FFMessageType["DELETE_FILE"] = "DELETE_FILE";

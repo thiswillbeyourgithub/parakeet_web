@@ -1,6 +1,8 @@
 import { FFMessageType } from "./const.js";
-import { getMessageID } from "./utils.js";
-import { ERROR_TERMINATED, ERROR_NOT_LOADED } from "./errors.js";
+import { getMessageID, toTransferList } from "./utils.js";
+import { ERROR_TERMINATED, ERROR_NOT_LOADED, ERROR_WORKER, ERROR_CRASHED } from "./errors.js";
+const canShareMemory = () => typeof SharedArrayBuffer !== "undefined" &&
+    (typeof globalThis.crossOriginIsolated === "boolean" ? globalThis.crossOriginIsolated : true);
 /**
  * Provides APIs to interact with ffmpeg web worker.
  *
@@ -35,6 +37,10 @@ export class FFmpeg {
                     case FFMessageType.UNMOUNT:
                     case FFMessageType.EXEC:
                     case FFMessageType.FFPROBE:
+                    case FFMessageType.OPEN:
+                    case FFMessageType.READ:
+                    case FFMessageType.WRITE:
+                    case FFMessageType.CLOSE:
                     case FFMessageType.WRITE_FILE:
                     case FFMessageType.READ_FILE:
                     case FFMessageType.DELETE_FILE:
@@ -50,47 +56,115 @@ export class FFmpeg {
                     case FFMessageType.PROGRESS:
                         this.#progressEventCallbacks.forEach((f) => f(data));
                         break;
-                    case FFMessageType.ERROR:
-                        this.#rejects[id](data);
+                    case FFMessageType.ERROR: {
+                        const error = data instanceof Error
+                            ? data
+                            : new Error(typeof data === "string" ? data : JSON.stringify(data));
+                        this.#rejects[id](error);
+                        // A trap (e.g. "memory access out of bounds") can leave the core's
+                        // memory corrupt, so don't run anything else on it (#563).
+                        if (error.name === "RuntimeError" || error.message.startsWith("RuntimeError")) {
+                            this.#terminate(ERROR_CRASHED);
+                        }
                         break;
+                    }
                 }
                 delete this.#resolves[id];
                 delete this.#rejects[id];
+            };
+            // Nothing will answer the pending calls, so reject them.
+            this.#worker.onerror = (event) => {
+                event.preventDefault(); // handled here, not an uncaught page error
+                this.#terminate(event.message ? new Error(`worker failed: ${event.message}`) : ERROR_WORKER);
             };
         }
     };
     /**
      * Generic function to send messages to web worker.
      */
-    #send = ({ type, data }, trans = [], signal) => {
+    #send = ({ type, data }, trans = [], signal, onAbort) => {
         if (!this.#worker) {
             return Promise.reject(ERROR_NOT_LOADED);
         }
+        if (signal?.aborted) {
+            return Promise.reject(new DOMException("Message was aborted", "AbortError"));
+        }
+        let handleAbort;
         return new Promise((resolve, reject) => {
             const id = getMessageID();
-            this.#worker && this.#worker.postMessage({ id, type, data }, trans);
             this.#resolves[id] = resolve;
             this.#rejects[id] = reject;
-            signal?.addEventListener("abort", () => {
-                reject(new DOMException(`Message # ${id} was aborted`, "AbortError"));
-            }, { once: true });
+            if (signal) {
+                handleAbort = () => {
+                    onAbort?.();
+                    reject(new DOMException(`Message # ${id} was aborted`, "AbortError"));
+                };
+                signal.addEventListener("abort", handleAbort, { once: true });
+            }
+            this.#worker?.postMessage({ id, type, data }, trans);
+        }).finally(() => {
+            if (handleAbort)
+                signal?.removeEventListener("abort", handleAbort);
         });
     };
-    on(event, callback) {
+    /**
+     * Listen to log or progress events from `ffmpeg.exec()`.
+     *
+     * @example
+     * ```ts
+     * ffmpeg.on("log", ({ type, message }) => {
+     *   // ...
+     * })
+     * ```
+     *
+     * @example
+     * ```ts
+     * ffmpeg.on("progress", ({ progress, time }) => {
+     *   // ...
+     * })
+     * ```
+     *
+     * @remarks
+     * - log includes output to stdout and stderr.
+     * - The progress events are accurate only when the length of
+     * input and output video/audio file are the same.
+     *
+     * @category FFmpeg
+     */
+    // Arrow functions like the other methods, so they still reach the #private
+    // fields when called through a Proxy such as Vue's reactive() (#687).
+    on = (event, callback) => {
         if (event === "log") {
             this.#logEventCallbacks.push(callback);
         }
         else if (event === "progress") {
             this.#progressEventCallbacks.push(callback);
         }
-    }
-    off(event, callback) {
+    };
+    /**
+     * Unlisten to log or progress events from `ffmpeg.exec()`.
+     *
+     * @category FFmpeg
+     */
+    off = (event, callback) => {
         if (event === "log") {
             this.#logEventCallbacks = this.#logEventCallbacks.filter((f) => f !== callback);
         }
         else if (event === "progress") {
             this.#progressEventCallbacks = this.#progressEventCallbacks.filter((f) => f !== callback);
         }
+    };
+    createWorker(classWorkerURL) {
+        if (!classWorkerURL) {
+            // Keep the literal URL here so bundlers pick up worker.js.
+            return new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
+        }
+        // Keep both URL() calls static-base so bundlers (webpack/Turbopack) don't
+        // try to resolve the runtime classWorkerURL expression.
+        const url = /^([a-z]+:|\/)/i.test(classWorkerURL)
+            ? classWorkerURL
+            : new URL(classWorkerURL, new URL(".", import.meta.url).href).href;
+        return new Worker(url, { type: "module" });
     }
     /**
      * Loads ffmpeg-core inside web worker. It is required to call this method first
@@ -101,15 +175,7 @@ export class FFmpeg {
      */
     load = ({ classWorkerURL, ...config } = {}, { signal } = {}) => {
         if (!this.#worker) {
-            this.#worker = classWorkerURL ?
-                new Worker(new URL(classWorkerURL, import.meta.url), {
-                    type: "module",
-                }) :
-                // We need to duplicated the code here to enable webpack
-                // to bundle worekr.js here.
-                new Worker(new URL("./worker.js", import.meta.url), {
-                    type: "module",
-                });
+            this.#worker = this.createWorker(classWorkerURL);
             this.#registerHandlers();
         }
         return this.#send({
@@ -145,10 +211,16 @@ export class FFmpeg {
      *
      * @defaultValue -1
      */
-    timeout = -1, { signal } = {}) => this.#send({
-        type: FFMessageType.EXEC,
-        data: { args, timeout },
-    }, undefined, signal);
+    timeout = -1, { signal } = {}) => {
+        // The worker is busy running the command, so abort through shared memory
+        // the core checks while it runs (#719). Without cross-origin isolation
+        // there is no shared memory, and the abort only rejects the promise.
+        const abortFlag = signal && canShareMemory() ? new Int32Array(new SharedArrayBuffer(4)) : undefined;
+        return this.#send({
+            type: FFMessageType.EXEC,
+            data: { args, timeout, abortFlag },
+        }, undefined, signal, abortFlag ? () => Atomics.store(abortFlag, 0, 1) : undefined);
+    };
     /**
      * Execute ffprobe command.
      *
@@ -173,24 +245,26 @@ export class FFmpeg {
      *
      * @defaultValue -1
      */
-    timeout = -1, { signal } = {}) => this.#send({
-        type: FFMessageType.FFPROBE,
-        data: { args, timeout },
-    }, undefined, signal);
+    timeout = -1, { signal } = {}) => {
+        const abortFlag = signal && canShareMemory() ? new Int32Array(new SharedArrayBuffer(4)) : undefined;
+        return this.#send({
+            type: FFMessageType.FFPROBE,
+            data: { args, timeout, abortFlag },
+        }, undefined, signal, abortFlag ? () => Atomics.store(abortFlag, 0, 1) : undefined);
+    };
     /**
      * Terminate all ongoing API calls and terminate web worker.
      * `FFmpeg.load()` must be called again before calling any other APIs.
      *
      * @category FFmpeg
      */
-    terminate = () => {
-        const ids = Object.keys(this.#rejects);
-        // rejects all incomplete Promises.
-        for (const id of ids) {
-            this.#rejects[id](ERROR_TERMINATED);
-            delete this.#rejects[id];
-            delete this.#resolves[id];
-        }
+    terminate = () => this.#terminate(ERROR_TERMINATED);
+    #terminate = (reason) => {
+        // Snapshot and clear before calling rejects for re-entrancy safety.
+        const rejects = Object.values(this.#rejects);
+        this.#rejects = {};
+        this.#resolves = {};
+        rejects.forEach((reject) => reject(reason));
         if (this.#worker) {
             this.#worker.terminate();
             this.#worker = null;
@@ -210,16 +284,13 @@ export class FFmpeg {
      *
      * @category File System
      */
-    writeFile = (path, data, { signal } = {}) => {
-        const trans = [];
-        if (data instanceof Uint8Array) {
-            trans.push(data.buffer);
-        }
-        return this.#send({
-            type: FFMessageType.WRITE_FILE,
-            data: { path, data },
-        }, trans, signal);
-    };
+    writeFile = (path, data, { signal, transfer = true } = {}) => 
+    // Transferring moves the data to the worker without a copy, which leaves
+    // the caller's Uint8Array empty; { transfer: false } copies it (#911).
+    this.#send({
+        type: FFMessageType.WRITE_FILE,
+        data: { path, data },
+    }, toTransferList(data, transfer), signal);
     mount = (fsType, options, mountPoint) => {
         const trans = [];
         return this.#send({
@@ -258,6 +329,43 @@ export class FFmpeg {
         type: FFMessageType.READ_FILE,
         data: { path, encoding },
     }, undefined, signal);
+    /**
+     * Open a file to read or write it in chunks, e.g. to stream a large download
+     * into the file system. `flags` are Node.js-style: "r", "r+", "w", "w+",
+     * "a", "a+". Resolves to a file descriptor for read(), write() and close().
+     *
+     * @example
+     * ```ts
+     * const fd = await ffmpeg.open("input.mp4", "w");
+     * for await (const chunk of response.body) await ffmpeg.write(fd, chunk);
+     * await ffmpeg.close(fd);
+     * ```
+     *
+     * @category File System
+     */
+    open = (path, flags, { signal } = {}) => this.#send({ type: FFMessageType.OPEN, data: { path, flags } }, undefined, signal);
+    /**
+     * Read up to `length` bytes, from `position` or where the last read or write
+     * ended. Resolves to the bytes read: fewer than `length`, and empty, at the
+     * end of the file.
+     *
+     * @category File System
+     */
+    read = (fd, length, position, { signal } = {}) => this.#send({ type: FFMessageType.READ, data: { fd, length, position } }, undefined, signal);
+    /**
+     * Write `data` at `position` or where the last read or write ended.
+     * Resolves to the number of bytes written. Like writeFile(), `data` is
+     * transferred (left empty) unless `{ transfer: false }`.
+     *
+     * @category File System
+     */
+    write = (fd, data, position, { signal, transfer = true } = {}) => this.#send({ type: FFMessageType.WRITE, data: { fd, data, position } }, toTransferList(data, transfer), signal);
+    /**
+     * Close a file opened with open().
+     *
+     * @category File System
+     */
+    close = (fd, { signal } = {}) => this.#send({ type: FFMessageType.CLOSE, data: { fd } }, undefined, signal);
     /**
      * Delete a file.
      *

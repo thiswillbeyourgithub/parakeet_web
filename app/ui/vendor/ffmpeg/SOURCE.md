@@ -10,9 +10,9 @@ back from to a Web Audio single pass on failure.
 ## Wrapper (`ffmpeg/dist/esm/`)
 
 - Package: `@ffmpeg/ffmpeg`
-- Version: `0.12.15`
-- Source: https://registry.npmjs.org/@ffmpeg/ffmpeg/-/ffmpeg-0.12.15.tgz
-- Tarball SHA-256: `c8a23365fb39b46d3d1d9baa2e74b522d00ce5d57e8b20471ad2665eaad38e3e`
+- Version: `0.13.0`
+- Source: https://registry.npmjs.org/@ffmpeg/ffmpeg/-/ffmpeg-0.13.0.tgz
+- Tarball SHA-256: `f842f82430cfd4e9cc9f15cad0424ea5f1430848811ffb36efdbc578fa3d1079`
 - License: MIT (see upstream `package.json`)
 
 Aliased in `app/ui/vite.config.js`: `@ffmpeg/ffmpeg` ->
@@ -35,14 +35,14 @@ CSP + COEP require-corp: the module worker imports the ESM core via
 `/ffmpeg/ffmpeg-core.wasm` (`connect-src 'self'`).
 
 - Package: `@ffmpeg/core`
-- Version: `0.12.10`
-- Source: https://registry.npmjs.org/@ffmpeg/core/-/core-0.12.10.tgz
-- Tarball SHA-256: `d00089ce82e1bdf637ddbe42e0c3d41a1ba8cf4c9e825e7fa4d0bb970e844bd4`
+- Version: `0.13.0`
+- Source: https://registry.npmjs.org/@ffmpeg/core/-/core-0.13.0.tgz
+- Tarball SHA-256: `bd323200d47bfee231ccee538481890088c5b45a1826103069133cc3be4ae0d7`
 - License: GPL-2.0-or-later (ffmpeg build; compatible with this app's AGPL-3.0)
 
 Mirrored files (the single-thread ESM build, `dist/esm/`):
-- `ffmpeg-core.js`   SHA-256 `67a48f11645f85439f3fde4f2119042c16b374b910206b7a7a24f342e28dcae3`
-- `ffmpeg-core.wasm` SHA-256 `9f57947a5bd530d8f00c5b3f2cb2a3492faa7e5d823315342d6a8656d0a6b7b7` (~31 MB)
+- `ffmpeg-core.js`   SHA-256 `3768cf6956aed622263e073851e8fbda70fc18edf6b4daa66d04ae55ed262b5f`
+- `ffmpeg-core.wasm` SHA-256 `835a6df221f059011db44c2d3a77bdfc3028518e505e9deb05c380ccc6fd5996` (~33 MB)
 
 ## License note
 
