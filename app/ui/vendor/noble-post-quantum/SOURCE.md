@@ -1,11 +1,11 @@
 # Vendored noble-post-quantum (ML-KEM-1024 only)
 
 - Package: `@noble/post-quantum`
-- Version: `0.7.1`
-- Source: https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.7.1.tgz
-- Tarball SHA-256: `e98947485ff33c322ce75f8ae32cf7041a510dca9b8135f10475c8c10c956bab`
+- Version: `0.8.1`
+- Source: https://registry.npmjs.org/@noble/post-quantum/-/post-quantum-0.8.1.tgz
+- Tarball SHA-256: `3e4219e28a8350a603e224a8a53244468ba95e23c1820de7ade7abbd159531d8`
 - License: MIT (see `LICENSE`, copied from the tarball)
-- Bundled dependency: `@noble/hashes` 2.4.0 (MIT, same author), pulled in by npm when installing the package above
+- Bundled dependency: `@noble/hashes` 2.5.1 (MIT, same author), pulled in by npm when installing the package above
 
 ML-KEM-1024 (FIPS 203) for the post-quantum half of the remote-mic hybrid key exchange (ECDH P-384 + ML-KEM-1024, protocol 6). No browser ships ML-KEM in Web Crypto yet, so it comes from this pure-JS library. Imported by `app/ui/src/lib/remote-crypto.js` with a relative path (not a Vite alias) so the Node unit tests load the exact same file the browser bundle does; Vite bundles it into the main and phone chunks, so CSP and SRI need nothing new.
 
