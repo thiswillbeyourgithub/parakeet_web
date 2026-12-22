@@ -1,9 +1,9 @@
 # Vendored Preact
 
 - Package: `preact`
-- Version: `11.0.1`
-- Source: https://registry.npmjs.org/preact/-/preact-11.0.1.tgz
-- Tarball SHA-256: `a48a17ebaa5ccae3975fee42f3a0ee3042ef68d97060b6fb01ace3fa9996405d`
+- Version: `11.3.0`
+- Source: https://registry.npmjs.org/preact/-/preact-11.3.0.tgz
+- Tarball SHA-256: `71d9220b2cab59f8c3a67dda7eca0329206a16b417cd50a1a06974a32bd09a71`
 - License: MIT (see `LICENSE`)
 
 Vendored to keep the UI's runtime supply chain auditable: no install-time fetch,

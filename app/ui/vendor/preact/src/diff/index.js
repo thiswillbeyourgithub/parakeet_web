@@ -6,7 +6,6 @@ import {
 	COMPONENT_PROCESSING_EXCEPTION,
 	EMPTY_ARR,
 	EMPTY_OBJ,
-	FORCE_PROPS_REVALIDATE,
 	MATHML_TOKEN_ELEMENTS,
 	MATH_NAMESPACE,
 	MODE_HYDRATE,
@@ -15,11 +14,12 @@ import {
 	RESET_MODE,
 	SVG_NAMESPACE,
 	UNDEFINED,
+	VNODE_MARKER,
 	XHTML_NAMESPACE
 } from '../constants';
 import { Fragment } from '../create-element';
 import options from '../options';
-import { assign, isArray, removeNode, slice } from '../util';
+import { assign, removeNode, slice } from '../util';
 import { diffChildren } from './children';
 import { setProperty } from './props';
 
@@ -71,9 +71,8 @@ export function diff(
 		resumed,
 		newType = newVNode.type;
 
-	// When passing through createElement it assigns the object
-	// constructor as undefined. This to prevent JSON-injection.
-	if (newVNode.constructor !== UNDEFINED) return NULL;
+	// Only diff VNodes created by Preact.
+	if (newVNode.constructor !== VNODE_MARKER) return NULL;
 
 	// If the previous diff bailed out, resume creating/hydrating into the DOM
 	// that was kept while suspended (server-rendered, or already in the
@@ -89,23 +88,11 @@ export function diff(
 		resumed = excessDomChildren = [];
 		if (tmp.nodeType == 8) {
 			// Re-scan DOM from stored start marker for streamed hydration.
-			// `depth` only ever reaches 0 through the `break` below, so it
-			// doesn't need to be re-tested in the loop condition.
-			for (
-				let depth = 1, node = tmp.nextSibling;
-				node;
-				node = node.nextSibling
-			) {
-				if (node.nodeType == 8) {
-					if (node.data.startsWith('$s')) depth++;
-					else if (node.data.startsWith('/$s') && !--depth) break;
-				}
-				excessDomChildren.push(node);
-			}
+			oldDom = rangeEnd(tmp, excessDomChildren);
 		} else {
 			excessDomChildren.push(tmp);
 		}
-		oldDom = excessDomChildren[0];
+		oldDom = excessDomChildren[0] || oldDom;
 	}
 
 	if ((tmp = options._diff)) tmp(newVNode);
@@ -131,8 +118,8 @@ export function diff(
 				: globalContext;
 
 			// Get component and set it to `c`
-			if (oldVNode._component) {
-				c = newVNode._component = oldVNode._component;
+			if ((c = oldVNode._component)) {
+				newVNode._component = c;
 				if (c._bits & COMPONENT_PENDING_ERROR) {
 					c._bits |= COMPONENT_PROCESSING_EXCEPTION;
 				}
@@ -195,9 +182,9 @@ export function diff(
 				}
 			} else {
 				if (
+					newProps !== oldProps &&
 					isClassComponent &&
 					!newType.getDerivedStateFromProps &&
-					newProps !== oldProps &&
 					c.componentWillReceiveProps
 				) {
 					c.componentWillReceiveProps(newProps, componentContext);
@@ -262,28 +249,19 @@ export function diff(
 			c._parentDom = parentDom;
 			c._bits &= ~COMPONENT_FORCE;
 
-			let renderHook = options._render,
-				count = 0;
-			if (isClassComponent) {
-				c.state = c._nextState;
+			// Function components re-render until they stop calling setState
+			// during render (see #2553), class components render exactly once.
+			const renderHook = options._render;
+			let remaining = isClassComponent ? 1 : 25;
+			do {
 				c._bits &= ~COMPONENT_DIRTY;
-
 				if (renderHook) renderHook(newVNode);
+				tmp = c.render(c.props, (c.state = c._nextState), c.context);
+			} while (c._bits & COMPONENT_DIRTY && --remaining);
 
-				tmp = c.render(c.props, c.state, c.context);
-
+			if (isClassComponent) {
 				EMPTY_ARR.push.apply(c._renderCallbacks, c._stateCallbacks);
 				c._stateCallbacks = [];
-			} else {
-				do {
-					c._bits &= ~COMPONENT_DIRTY;
-					if (renderHook) renderHook(newVNode);
-
-					tmp = c.render(c.props, c.state, c.context);
-
-					// Handle setState called in render, see #2553
-					c.state = c._nextState;
-				} while (c._bits & COMPONENT_DIRTY && ++count < 25);
 			}
 
 			// Handle setState called in render, see #2553
@@ -334,12 +312,12 @@ export function diff(
 					oldVNode._children = NULL;
 				}
 
-				oldDom = oldVNode._children ? getDomSibling(oldVNode, 0) : NULL;
+				oldDom = oldVNode._children && getDomSibling(oldVNode, 0);
 			}
 
 			oldDom = diffChildren(
 				parentDom,
-				isArray(renderResult) ? renderResult : [renderResult],
+				renderResult,
 				newVNode,
 				oldVNode,
 				globalContext,
@@ -358,9 +336,8 @@ export function diff(
 				oldDom = tmp;
 			}
 
-			// We successfully rendered this VNode, unset any stored hydration/bailout state:
+			// Keep `_excess` so unmount can remove the range markers.
 			newVNode._flags &= RESET_MODE;
-			if (oldVNode._flags & MODE_SUSPENDED) c._excess = NULL;
 
 			// Remove the kept DOM this resumed render didn't claim
 			if (resumed) resumed.some(removeNode);
@@ -382,13 +359,11 @@ export function diff(
 			newVNode._original = NULL;
 			// if hydrating or creating initial tree, bailout preserves DOM:
 			if (isHydrating || excessDomChildren) {
-				if (e.then) {
-					let commentMarkersToFind = 0,
-						startMarker;
+				if (e && e.then) {
+					let startMarker, end;
 
-					newVNode._flags |= isHydrating
-						? MODE_HYDRATE | MODE_SUSPENDED
-						: MODE_SUSPENDED;
+					// isHydrating is MODE_HYDRATE or falsy
+					newVNode._flags |= MODE_SUSPENDED | isHydrating;
 
 					if (excessDomChildren) {
 						let i = excessDomChildren.indexOf(oldDom || UNDEFINED),
@@ -400,24 +375,19 @@ export function diff(
 							i--;
 						}
 
+						// Keep what this component would have claimed: its whole
+						// streamed range (all of it when unclosed), or else the first
+						// node that isn't a comment.
 						for (; i < excessDomChildren.length; i++) {
-							child = excessDomChildren[i];
-							if (!child) continue;
-							excessDomChildren[i] = NULL;
-
-							if (child.nodeType == 8) {
-								if (child.data.startsWith('$s')) {
-									if (!commentMarkersToFind++) startMarker = child;
-								} else if (
-									commentMarkersToFind &&
-									child.data.startsWith('/$s') &&
-									!--commentMarkersToFind
-								) {
-									oldDom = child;
+							if ((child = excessDomChildren[i])) {
+								excessDomChildren[i] = NULL;
+								if (startMarker) {
+									if (child == end) break;
+								} else if (child.nodeType != 8) {
 									break;
+								} else if (child.data.startsWith('$s')) {
+									end = rangeEnd((startMarker = child));
 								}
-							} else if (!commentMarkersToFind) {
-								break;
 							}
 						}
 					}
@@ -428,12 +398,16 @@ export function diff(
 						}
 						startMarker = oldDom;
 					}
-					// Store the start marker directly; children re-scanned on resume.
-					// A re-suspension keeps the marker it originally started from.
-					if (!newVNode._component._excess) {
-						newVNode._component._excess = startMarker;
-					}
-					newVNode._dom = oldDom;
+					// Preserve the original range when re-suspending.
+					startMarker =
+						newVNode._component._excess ||
+						(newVNode._component._excess = startMarker);
+					// Insert before the range; continue diffing after it.
+					if ((tmp = rangeEnd(startMarker))) {
+						newVNode._dom = startMarker;
+						oldDom = tmp;
+					} else newVNode._dom = oldDom;
+					oldDom = oldDom && oldDom.nextSibling;
 				} else if (excessDomChildren) {
 					excessDomChildren.some(removeNode);
 				}
@@ -444,8 +418,14 @@ export function diff(
 			if (!newVNode._children) {
 				newVNode._children = oldVNode._children || [];
 			}
+			newVNode._children.some(vnode => {
+				if (vnode) vnode._parent = newVNode;
+			});
 
-			if (!e.then) markAsForce(newVNode);
+			if (!(e && e.then)) markAsForce(newVNode);
+			if ((tmp = oldVNode._component) && tmp._vnode != newVNode) {
+				(newVNode._component = tmp)._vnode = newVNode;
+			}
 			options._catchError(e, newVNode, oldVNode);
 		}
 	} else {
@@ -465,7 +445,26 @@ export function diff(
 
 	if ((tmp = options.diffed)) tmp(newVNode);
 
-	return newVNode._flags & MODE_SUSPENDED ? UNDEFINED : oldDom;
+	return oldDom;
+}
+
+/**
+ * Find the closing marker of a streamed range.
+ * @param {PreactElement} start A `$s` marker opening a range
+ * @param {PreactElement[]} [nodes] Collects the nodes inside the range
+ * @returns {PreactElement} The closing marker, or undefined when `start` doesn't
+ * open a range or the range is unclosed
+ */
+function rangeEnd(start, nodes) {
+	if (start && start.nodeType == 8 && start.data.startsWith('$s')) {
+		for (let depth = 1; (start = start.nextSibling); ) {
+			if (start.nodeType == 8) {
+				if (start.data.startsWith('$s')) depth++;
+				else if (start.data.startsWith('/$s') && !--depth) return start;
+			}
+			if (nodes) nodes.push(start);
+		}
+	}
 }
 
 function markAsForce(vnode) {
@@ -578,7 +577,14 @@ function diffElementNodes(
 			return doc.createTextNode(newProps);
 		}
 
-		dom = doc.createElementNS(namespace, nodeType, newProps.is && newProps);
+		// Without `is`, the parent doubles as the creation options so its
+		// `customElementRegistry` (scoped registries on shadow roots/elements) is
+		// inherited. The spec throws when `is` and a registry are both passed.
+		dom = doc.createElementNS(
+			namespace,
+			nodeType,
+			newProps.is ? newProps : parentDom
+		);
 
 		// we are creating a new node, so we can assume this is a new subtree (in
 		// case we are hydrating), this deopts the hydrate
@@ -601,7 +607,7 @@ function diffElementNodes(
 		// when reading existing DOM and when inserting new nodes. `parentDom` is
 		// unused from here on, so we reuse it as the container for our children.
 		// @ts-expect-error
-		parentDom = nodeType == 'template' ? dom.content : dom;
+		parentDom = (nodeType == 'template' && dom.content) || dom;
 
 		// If excessDomChildren was not null, repopulate it with the current element's children:
 		excessDomChildren =
@@ -639,7 +645,6 @@ function diffElementNodes(
 
 		// During hydration, props are not diffed at all (including dangerouslySetInnerHTML)
 		// @TODO we should warn in debug mode when props don't match here.
-		const shouldRevalidateProps = oldVNode._flags & FORCE_PROPS_REVALIDATE;
 		for (i in newProps) {
 			value = newProps[i];
 			if (i == 'children') {
@@ -652,7 +657,7 @@ function diffElementNodes(
 				checked = value;
 			} else if (
 				(!isHydrating || typeof value == 'function') &&
-				(oldProps[i] !== value || (shouldRevalidateProps && value != NULL))
+				oldProps[i] !== value
 			) {
 				setProperty(dom, i, value, oldProps[i], namespace);
 			}
@@ -682,7 +687,7 @@ function diffElementNodes(
 
 			diffChildren(
 				parentDom,
-				isArray(newChildren) ? newChildren : [newChildren],
+				newChildren,
 				newVNode,
 				oldVNode,
 				globalContext,
@@ -763,7 +768,7 @@ export function applyRef(ref, value, vnode, owner) {
  * current element is already detached from the DOM.
  */
 export function unmount(vnode, parentVNode, skipRemove) {
-	let r;
+	let r, end, nodes;
 	if (options.unmount) options.unmount(vnode);
 
 	if ((r = vnode.ref) && (!r.current || r.current == vnode._dom)) {
@@ -798,9 +803,20 @@ export function unmount(vnode, parentVNode, skipRemove) {
 		}
 	}
 
-	if ((r = vnode._dom)) {
-		if (!skipRemove) removeNode(r);
-		if (r._listeners) r._listeners = NULL;
+	// A component that suspended while hydrating owns its range's markers,
+	// and its content too while still pending.
+	if (!skipRemove) {
+		if (
+			(r = vnode._component) &&
+			(r = r._excess) &&
+			(end = rangeEnd(r, (nodes = [])))
+		) {
+			if (r == vnode._dom) nodes.some(removeNode);
+			removeNode(end);
+			removeNode(r);
+		}
+
+		removeNode(vnode._dom);
 	}
 
 	vnode._dom = vnode._component = vnode._parent = NULL;

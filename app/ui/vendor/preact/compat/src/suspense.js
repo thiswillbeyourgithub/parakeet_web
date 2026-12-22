@@ -1,17 +1,18 @@
 import { Component, Fragment, createElement, options } from 'preact';
 import {
 	COMPONENT_FORCE,
-	FORCE_PROPS_REVALIDATE,
 	MODE_HYDRATE,
 	REF_DETACHED,
-	UNDEFINED
+	UNDEFINED,
+	VNODE_MARKER
 } from '../../src/constants';
+import { useId } from 'preact/hooks';
 import { assign } from './util';
 
 function initSuspenseHooks() {
 	const oldCatchError = options._catchError;
 	options._catchError = (error, newVNode, oldVNode, errorInfo) => {
-		if (error.then) {
+		if (error && error.then) {
 			/** @type {import('./internal').Component} */
 			let component;
 			let vnode = newVNode;
@@ -64,7 +65,7 @@ function detachedClone(vnode, detachedParent, parentDom) {
 		// reveal attaches them again.
 		if (typeof vnode.type == 'string') vnode._flags |= REF_DETACHED;
 
-		vnode = assign({ constructor: UNDEFINED }, vnode);
+		vnode = assign({ constructor: VNODE_MARKER }, vnode);
 		if (vnode._component != null) {
 			if (vnode._component._parentDom == parentDom) {
 				vnode._component._parentDom = detachedParent;
@@ -88,10 +89,6 @@ function detachedClone(vnode, detachedParent, parentDom) {
 
 function removeOriginal(vnode, detachedParent, originalParent) {
 	if (vnode && originalParent) {
-		if (typeof vnode.type == 'string') {
-			vnode._flags |= FORCE_PROPS_REVALIDATE;
-		}
-
 		vnode._original = null;
 		vnode._children =
 			vnode._children &&
@@ -157,7 +154,7 @@ function createSuspense() {
 
 		// Store and null _parentDom to prevent setState/forceUpdate from
 		// scheduling renders while suspended. Render would be a no-op anyway
-		// since renderComponent checks _parentDom, but this avoids queue churn.
+		// since process() checks _parentDom, but this avoids queue churn.
 		const originalParentDom = suspendingComponent._parentDom;
 		suspendingComponent._parentDom = null;
 
@@ -178,9 +175,13 @@ function createSuspense() {
 
 				let suspended;
 				while ((suspended = this._suspenders.pop())) {
-					// Restore _parentDom before forceUpdate so render can proceed
-					suspended._parentDom = originalParentDom;
-					suspended.forceUpdate();
+					// Skip suspenders unmounted meanwhile: unmount() nulls
+					// _globalContext, and a dead vnode can't be re-rendered.
+					if (suspended._globalContext) {
+						// Restore _parentDom before forceUpdate so render can proceed
+						suspended._parentDom = originalParentDom;
+						suspended.forceUpdate();
+					}
 				}
 			}
 		};
@@ -188,7 +189,7 @@ function createSuspense() {
 		/**
 		 * We do not set `suspended: true` during hydration because we want the actual markup
 		 * to remain on screen and hydrate it when the suspense actually gets resolved.
-		 * While in non-hydration cases the usual fallback -> component flow would occour.
+		 * While in non-hydration cases the usual fallback -> component flow would occur.
 		 */
 		if (
 			!this._pendingSuspensionCount++ &&
@@ -212,6 +213,10 @@ function createSuspense() {
 	 * @param {import('./internal').SuspenseState} state
 	 */
 	Suspense.prototype.render = function (props, state) {
+		// Ids inside a boundary come from its own counter, so they don't depend
+		// on when it resolves on the server or hydrates on the client.
+		this._mask || (this._mask = [useId(), 0]);
+
 		if (this._detachOnNextRender) {
 			// When the Suspense's _vnode was created by a call to createVNode
 			// (i.e. due to a setState further up in the tree)

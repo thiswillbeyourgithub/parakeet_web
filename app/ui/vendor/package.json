@@ -3,10 +3,10 @@
   "private": true,
   "description": "Pins of the npm packages vendored under app/ui/vendor/. Not installed: it exists so Dependabot alerts on them, and scripts/update-vendored.sh reads the versions from here. Must match each SOURCE.md (checked by test/unit/vendor-manifest.test.mjs).",
   "dependencies": {
-    "@ffmpeg/core": "0.12.10",
-    "@ffmpeg/ffmpeg": "0.12.15",
-    "@noble/post-quantum": "0.7.1",
-    "onnxruntime-web": "1.30.0",
-    "preact": "11.0.1"
+    "@ffmpeg/core": "0.13.0",
+    "@ffmpeg/ffmpeg": "0.13.0",
+    "@noble/post-quantum": "0.8.1",
+    "onnxruntime-web": "1.31.1",
+    "preact": "11.3.0"
   }
 }

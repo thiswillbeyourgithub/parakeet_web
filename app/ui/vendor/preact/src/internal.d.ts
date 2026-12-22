@@ -35,6 +35,8 @@ export interface Options extends preact.Options {
 	_render?(vnode: VNode): void;
 	/** Attach a hook that is invoked before a hook's state is queried. */
 	_hook?(component: Component, index: number, type: HookType): void;
+	/** Attach a hook that runs the passive cleanups of unmounted components before a queued rerender. */
+	_flushEffects?(): void;
 	/** Bypass effect execution. Currenty only used in devtools for hooks inspection */
 	_skipEffects?: boolean;
 	/** Attach a hook that is invoked after an error is caught in a component but before calling lifecycle hooks */
@@ -121,7 +123,7 @@ export interface PreactElement extends preact.ContainerNode {
 	_children?: VNode<any> | null;
 	/** Event listeners to support event delegation */
 	_listeners?: Record<string, (e: Event) => void>;
-	/** Event clock value at which each listener was attached, kept when `_listeners` is reset on unmount */
+	/** Event clock value at which each listener was attached */
 	_attached?: Record<string, number>;
 }
 
@@ -152,7 +154,7 @@ export interface VNode<P = {}> extends preact.VNode<P> {
 	 */
 	_dom: PreactElement | null;
 	_component: Component | null;
-	constructor: undefined;
+	constructor: symbol;
 	_original: number;
 	_index: number;
 	_flags: number;
