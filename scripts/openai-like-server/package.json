@@ -12,9 +12,9 @@
   "engines": {
     "node": ">=20"
   },
-  "//": "The default (PARAKEET_ORT=wasm) path has NO npm dependency at all: it uses the vendored app/ui/vendor/onnxruntime-web Node build. onnxruntime-node is needed ONLY for PARAKEET_ORT=node|cuda and is pinned to the same ORT generation as that vendored build (1.27.0) so both backends run the same engine version.",
+  "//": "The default (PARAKEET_ORT=wasm) path has NO npm dependency at all: it uses the vendored app/ui/vendor/onnxruntime-web Node build. onnxruntime-node is needed ONLY for PARAKEET_ORT=node|cuda and is pinned to the same ORT generation as that vendored build (1.31.1) so both backends run the same engine version.",
   "dependencies": {
-    "onnxruntime-node": "1.27.0"
+    "onnxruntime-node": "1.31.1"
   },
   "//overrides": "adm-zip is a transitive dependency of onnxruntime-node's INSTALL script (it unzips the downloaded binaries) and is never executed here: we install with --ignore-scripts and the runtime only loads the native .node binding. Its <0.6.0 advisory (GHSA-xcpc-8h2w-3j85, a crafted ZIP allocating 4 GB) is therefore unreachable, but it is HIGH severity and would fail the Dockerfile's `npm audit --audit-level=high` gate. Forcing the patched 0.6.0 keeps that gate strict instead of turning it off.",
   "overrides": {

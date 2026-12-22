@@ -1,9 +1,9 @@
 # Vendored onnxruntime-web
 
 - Package: `onnxruntime-web`
-- Version: `1.30.0`
-- Source: https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.30.0.tgz
-- Tarball SHA-256: `d2228df7e4616bc3348bf504ee888f3bec43789a273f0a63f3e68d203ce3bf71`
+- Version: `1.31.1`
+- Source: https://registry.npmjs.org/onnxruntime-web/-/onnxruntime-web-1.31.1.tgz
+- Tarball SHA-256: `bdccdb9fbb9ab537247c0c734e9b1d2b1b338b4f2a09faa58f0dc1cfa27c312c`
 - License: MIT (see upstream `package.json`; LICENSE not shipped in tarball)
 
 Vendored to keep the UI's runtime supply chain auditable: no install-time fetch,

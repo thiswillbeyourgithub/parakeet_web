@@ -52,8 +52,8 @@ PATCH="$HERE/wasm-qnbitgemm.patch"
 
 # Pinned upstream. Bump both together with the vendored onnxruntime-web, then re-validate the
 # patch (exactness tests, WER gate) before trusting the new pair.
-ORT_VERSION="1.30.0"
-ORT_COMMIT="f2c39fe2f838cf35ce7da92824f5a5e3ee6e88a7"
+ORT_VERSION="1.31.1"
+ORT_COMMIT="6af1a932e2286d5c58166085d24c68783033edee"
 EMSDK_VERSION="4.0.23"
 
 SRC=""
